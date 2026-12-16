@@ -194,6 +194,7 @@ export async function seedAll(force = false): Promise<SeedResult> {
     id: grade.id,
     studentId: grade.studentId,
     subjectId: grade.subjectId,
+    assessmentType: grade.assessmentType ?? "FO",
     value: grade.value,
     date: grade.date,
   }));
