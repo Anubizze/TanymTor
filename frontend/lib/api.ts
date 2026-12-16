@@ -16,7 +16,7 @@ export function setUnauthorizedHandler(handler: (() => void) | null): void {
 
 const REQUEST_TIMEOUT_MS = 12_000;
 
-export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function api<T>(path: string, init: RequestInit = {}, timeoutMs = REQUEST_TIMEOUT_MS): Promise<T> {
   if (LOCAL_DATA_MODE) {
     const requestToken = authToken;
     const { localApi } = await import("./local-api");
@@ -38,7 +38,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   let response: Response;
   try {

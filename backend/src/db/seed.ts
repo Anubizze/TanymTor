@@ -62,6 +62,8 @@ function gradesFromLessons(items: ClassroomLesson[]) {
         id: `lesson-${lesson.id}-${result.studentId}`,
         studentId: result.studentId,
         subjectId: lesson.subjectId,
+        assessmentType: "LESSON" as const,
+        source: "lesson",
         value: percentageToGrade(result.percentage),
         date: lesson.date,
       }));
@@ -100,15 +102,7 @@ export async function ensureStaffAccounts(): Promise<void> {
     })
     .onConflictDoNothing();
 
-  await db
-    .update(teachers)
-    .set({ role: "teacher", status: "approved" })
-    .where(eq(teachers.id, DEMO_TEACHER.id));
 
-  await db
-    .update(teachers)
-    .set({ role: "admin", status: "approved" })
-    .where(eq(teachers.id, DEMO_ADMIN.id));
 }
 
 export async function seedAll(force = false): Promise<SeedResult> {
@@ -196,7 +190,7 @@ export async function seedAll(force = false): Promise<SeedResult> {
   );
   await db.insert(seating).values(seatingRows).onConflictDoNothing();
 
-  const weekly = buildDemoGrades().map((grade) => ({
+  const weekly = buildDemoGrades(new Date(), SEED_CLASSES[0].students).map((grade) => ({
     id: grade.id,
     studentId: grade.studentId,
     subjectId: grade.subjectId,

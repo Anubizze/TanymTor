@@ -5,6 +5,7 @@ import { LOCAL_DATABASE_KEY, localApi } from "../lib/local-api";
 import type { Teacher } from "../lib/auth-types";
 import type { ClassGroup, Lesson, SeatingLayout, Subject } from "../lib/types";
 import type { InterventionItem, SignalsPayload } from "../lib/signal-types";
+import { addDays, addWeeks, isoWeekStart } from "../../shared/src";
 
 class MemoryStorage implements Storage {
   private values = new Map<string, string>();
@@ -128,6 +129,62 @@ test("signals support persisted interventions and reject duplicates", async () =
   assert.equal(interventions.length, 1);
   assert.equal(interventions[0].intervention.signalId, signal.id);
   assert.ok(interventions[0].review);
+  assert.equal(interventions[0].review.outcome, "inconclusive");
+  assert.equal(interventions[0].intervention.startedAt.slice(0, 10), new Date().toISOString().slice(0, 10));
+});
+
+test("decision lifecycle uses new grades after the real start and preserves the teacher's final review", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-10-26T09:00:00Z") });
+  const { token } = await login();
+  const signals = await localApi<SignalsPayload>("/api/signals", {}, token);
+  const result = signals.results.find((item) => item.signal)!;
+  const signal = result.signal!;
+  const snapshot = await localApi<Snapshot>("/api/classroom", {}, token);
+  const group = snapshot.classes.find((item) => item.students.some((student) => student.id === signal.studentId))!;
+  const subject = snapshot.subjects.find((item) => item.id === signal.subjectId)!;
+  const body = { signalId: signal.id, action: "Диагностика и консультация", reviewAfterWeeks: 3 };
+  await assert.rejects(localApi("/api/interventions", write("POST", { ...body, reviewAfterWeeks: 1.5 }), token), { status: 400 });
+  const { intervention } = await localApi<InterventionItem>("/api/interventions", write("POST", body), token);
+  assert.match(intervention.presumedCause, /причина пока неясна/);
+  assert.equal(intervention.startedAt, "2026-10-26T09:00:00.000Z");
+  await assert.rejects(localApi(`/api/interventions/${intervention.id}`, write("PATCH", { status: "completed", completionNote: "Слишком рано" }), token), { status: 409 });
+
+  const startWeek = isoWeekStart(intervention.startedAt);
+  const csv = "ученик;предмет;дата;оценка\n" + [0, 1, 2].flatMap((week) => [0, 2, 4].map((day) =>
+    `${result.studentName};${subject.name};${addDays(addWeeks(startWeek, week), day)};${week === 0 ? 4 : 8.5}`)).join("\n");
+  await localApi("/api/classroom/import", write("POST", { classId: group.id, csv }), token);
+  t.mock.timers.setTime(Date.parse("2026-11-02T09:00:00Z"));
+  const nextWeek = await localApi<SignalsPayload>("/api/signals", {}, token);
+  const nextSignal = nextWeek.results.find((item) => item.studentId === signal.studentId && item.subjectId === signal.subjectId)!.signal!;
+  assert.notEqual(nextSignal.id, signal.id);
+  await assert.rejects(localApi("/api/interventions", write("POST", { ...body, signalId: nextSignal.id }), token), { status: 409 });
+
+  t.mock.timers.setTime(Date.parse("2026-11-16T09:00:00Z"));
+  const before = await localApi<{ interventions: InterventionItem[] }>("/api/interventions", {}, token);
+  const review = before.interventions[0].review!;
+  assert.equal(review.outcome, "recovered");
+  assert.equal(review.weeksObserved, 2);
+  assert.equal(review.levelNow, 8.5);
+  const completionNote = "Консультации проведены; результат восстановился, продолжаю наблюдение";
+  await localApi(`/api/interventions/${intervention.id}`, write("PATCH", { status: "completed", completionNote }), token);
+  t.mock.timers.setTime(Date.parse("2026-12-14T09:00:00Z"));
+  const after = await localApi<{ interventions: InterventionItem[] }>("/api/interventions", {}, token);
+  assert.equal(after.interventions[0].intervention.status, "completed");
+  assert.equal(after.interventions[0].intervention.completionNote, completionNote);
+  assert.deepEqual(after.interventions[0].review, review);
+  await assert.rejects(localApi(`/api/interventions/${intervention.id}`, write("PATCH", { status: "cancelled", completionNote: "Повтор" }), token), { status: 409 });
+});
+
+test("a teacher can cancel a plan before the deadline with a recorded explanation", async () => {
+  const { token } = await login();
+  const { results } = await localApi<SignalsPayload>("/api/signals", {}, token);
+  const signal = results.find((item) => item.signal)!.signal!;
+  const { intervention } = await localApi<InterventionItem>("/api/interventions", write("POST", { signalId: signal.id, action: "Диагностика" }), token);
+  await assert.rejects(localApi(`/api/interventions/${intervention.id}`, write("PATCH", { status: "cancelled", completionNote: " " }), token), { status: 400 });
+  await localApi(`/api/interventions/${intervention.id}`, write("PATCH", { status: "cancelled", completionNote: "План пересмотрен после диагностики" }), token);
+  const { interventions } = await localApi<{ interventions: InterventionItem[] }>("/api/interventions", {}, token);
+  assert.equal(interventions[0].intervention.status, "cancelled");
+  assert.match(interventions[0].intervention.completionNote!, /пересмотрен/);
 });
 
 test("concurrent saves preserve both marks and corrupt storage is never overwritten", async () => {
@@ -182,4 +239,27 @@ test("UI stores can log in, hydrate, save marks, complete a lesson and restore t
     await assert.rejects(localApi("/api/auth/me", {}, token), { status: 401 });
     assert.equal(useAuthStore.getState().currentUser, null);
   } finally { globalThis.fetch = originalFetch; }
+});
+
+test("password change, administrator reset and school settings work in the browser demo", async () => {
+  const teacher = await localApi<{ token: string }>("/api/auth/login", write("POST", teacherCredentials));
+  const change = (currentPassword: string, newPassword: string, token: string) => localApi<{ token: string }>("/api/auth/password", write("POST", { currentPassword, newPassword }), token);
+  const status = (code: number) => (error: unknown) => error instanceof ApiError && error.status === code;
+  await assert.rejects(change("wrong", "browser-demo-1", teacher.token), status(400));
+  await change(teacherCredentials.password, "browser-demo-1", teacher.token);
+  await assert.rejects(localApi("/api/auth/login", write("POST", teacherCredentials)), status(401));
+
+  const admin = await localApi<{ token: string }>("/api/auth/admin/login", write("POST", adminCredentials));
+  const { temporaryPassword } = await localApi<{ temporaryPassword: string }>("/api/admin/teachers/demo-teacher/reset-password", write("POST"), admin.token);
+  await assert.rejects(localApi("/api/classroom", {}, teacher.token), status(401));
+  const temporary = await localApi<{ token: string; teacher: { mustChangePassword: boolean } }>("/api/auth/login", write("POST", { ...teacherCredentials, password: temporaryPassword }));
+  assert.equal(temporary.teacher.mustChangePassword, true);
+  await assert.rejects(localApi("/api/classroom", {}, temporary.token), status(403));
+  await change(temporaryPassword, "browser-demo-2", temporary.token);
+  await localApi("/api/classroom", {}, temporary.token);
+
+  await assert.rejects(localApi("/api/admin/settings", write("PUT", { vacations: [], criteria: { FO: { minGradesPerWeek: 99 } } }), admin.token), status(400));
+  await localApi("/api/admin/settings", write("PUT", { vacations: [], criteria: { FO: { minGradesPerWeek: 2 } } }), admin.token);
+  const signals = await localApi<{ criteria: { minGradesPerWeek: number } }>("/api/signals", {}, temporary.token);
+  assert.equal(signals.criteria.minGradesPerWeek, 2);
 });

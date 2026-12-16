@@ -7,11 +7,18 @@ import type {
   Trend,
 } from "./types";
 import { getTrend } from "./calculations";
+import { prepareLessonAnalysis } from './ai-privacy';
 
 export function generateAIAnalysis(
   classGroup: ClassGroup,
   lessons: Lesson[]
 ): AIAnalysis {
+  const context = prepareLessonAnalysis(classGroup, lessons);
+  const result = analyzeMetrics(context.input.classGroup, context.input.lessons);
+  return context.restore(result);
+}
+
+function analyzeMetrics(classGroup: ClassGroup, lessons: Lesson[]): AIAnalysis {
   const completedLessons = lessons
     .filter((l) => !l.isActive && l.studentResults.some((r) => r.plusCount + r.minusCount > 0))
     .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
@@ -38,7 +45,7 @@ export function generateAIAnalysis(
     classTrendChange: change,
     recommendations,
     disclaimer:
-      "ИИ анализирует сохранённые данные и не выставляет оценки. Педагогическое решение остаётся за учителем.",
+      "Анализ выполняется внутри системы по учебным показателям с временными ID. ФИО возвращаются только при показе результата учителю. Для этого блока данные во внешний ИИ не отправляются. Педагогическое решение остаётся за учителем.",
   };
 }
 
@@ -210,7 +217,7 @@ function buildRecommendations(
 
   if (classTrend === "up") {
     recs.push(
-      "Общий результат класса растёт — текущая методика работает эффективно."
+      "Общий результат класса растёт. Сопоставьте динамику с выполненной работой; по одним оценкам нельзя установить причину роста."
     );
   } else if (classTrend === "down") {
     recs.push(

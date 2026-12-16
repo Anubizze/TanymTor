@@ -8,6 +8,8 @@
     "dev:backend": "npm run build --prefix shared && npm run dev --prefix backend",
     "build": "npm run build --prefix shared && npm run build --prefix backend && npm run build --prefix frontend",
     "build:shared": "npm run build --prefix shared",
-    "lint": "npm run lint --prefix frontend"
+    "test:backend": "npm run test --prefix backend",
+    "lint": "npm run lint --prefix frontend",
+    "test": "npm run build:shared && node --test shared/tests/*.test.cjs && tsx --tsconfig frontend/tsconfig.json --test frontend/tests/*.test.ts"
   }
 }

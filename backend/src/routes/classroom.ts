@@ -13,7 +13,7 @@ import {
   type ClassroomLesson,
   type Mark,
 } from "../db/schema";
-import { parseGradeCsv } from "../lib/grade-csv";
+import { importGrades, ImportError } from "../services/grade-import";
 import {
   defaultSeatingLayout,
   fillAlphabetically,
@@ -25,6 +25,7 @@ import {
   percentageToGrade,
   rebuildPayload,
 } from "../services/lesson-results";
+import { eraseClass, eraseStudent } from "../services/erasure";
 import { assertClassOwner } from "../services/scope";
 import type { AuthedRequest } from "../middleware/auth";
 
@@ -91,19 +92,6 @@ async function loadClassroom(teacherId: string) {
   };
 }
 
-function slug(value: string): string {
-  return value
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-zа-яё0-9]+/gi, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 48);
-}
-
-function normalizeName(value: string): string {
-  return value.trim().toLowerCase().replace(/\s+/g, " ");
-}
-
 async function upsertLessonGrades(lesson: ClassroomLesson): Promise<void> {
   const rows = lesson.studentResults
     .filter((result) => result.plusCount + result.minusCount > 0)
@@ -111,16 +99,17 @@ async function upsertLessonGrades(lesson: ClassroomLesson): Promise<void> {
       id: `lesson-${lesson.id}-${result.studentId}`,
       studentId: result.studentId,
       subjectId: lesson.subjectId,
+      assessmentType: "LESSON" as const,
+      source: "lesson",
       value: percentageToGrade(result.percentage),
       date: lesson.date,
     }));
 
   if (rows.length === 0) return;
 
-  for (const row of rows) {
-    await db.delete(grades).where(eq(grades.id, row.id));
-  }
-  await db.insert(grades).values(rows);
+  await db.transaction(async (tx) => {
+    for (const row of rows) await tx.insert(grades).values(row).onConflictDoUpdate({ target: grades.id, set: { value: row.value, date: row.date, assessmentType: row.assessmentType, source: row.source } });
+  });
 }
 
 async function ownedLesson(teacherId: string, lessonId: string) {
@@ -472,7 +461,7 @@ classroomRouter.delete("/classes/:id", async (req: AuthedRequest, res, next) => 
       return;
     }
 
-    await db.delete(classes).where(eq(classes.id, req.params.id));
+    await eraseClass(req.params.id);
     res.json({ ok: true });
   } catch (error) {
     next(error);
@@ -518,7 +507,7 @@ classroomRouter.delete("/students/:id", async (req: AuthedRequest, res, next) =>
       return;
     }
 
-    await db.delete(students).where(eq(students.id, student.id));
+    await eraseStudent(student.id);
     await syncClassLessonRosters(student.classId);
     await pruneClassSeating(student.classId);
     res.json({ ok: true });
@@ -541,91 +530,12 @@ classroomRouter.post("/import", async (req: AuthedRequest, res, next) => {
       return;
     }
 
-    let parsed;
     try {
-      parsed = parseGradeCsv(csv);
+      const result = await importGrades(req.teacher!.id, classId, csv);
+      res.json(result);
     } catch (error) {
-      res.status(400).json({
-        error: error instanceof Error ? error.message : "Не удалось разобрать CSV",
-      });
-      return;
+      if (error instanceof ImportError) { res.status(error.status).json({ error: error.message }); return; }
+      throw error;
     }
-
-    if (parsed.length === 0) {
-      res.status(400).json({ error: "В файле нет строк с оценками" });
-      return;
-    }
-
-    const roster = await classStudents(classId);
-    const studentByName = new Map(
-      roster.map((student) => [normalizeName(student.name), student])
-    );
-
-    const subjectRows = await db.select().from(subjects);
-    const subjectByName = new Map(
-      subjectRows.map((subject) => [normalizeName(subject.name), subject])
-    );
-
-    let createdStudents = 0;
-    let createdSubjects = 0;
-    let imported = 0;
-
-    for (const row of parsed) {
-      const studentKey = normalizeName(row.name);
-      let student = studentByName.get(studentKey);
-      if (!student) {
-        const [created] = await db
-          .insert(students)
-          .values({
-            id: `student-${Date.now()}-${createdStudents}`,
-            name: row.name.trim(),
-            classId,
-          })
-          .returning();
-        student = { id: created.id, name: created.name };
-        studentByName.set(studentKey, student);
-        createdStudents += 1;
-      }
-
-      const subjectKey = normalizeName(row.subject);
-      let subject = subjectByName.get(subjectKey);
-      if (!subject) {
-        const id = `subject-${slug(row.subject) || Date.now()}`;
-        const [created] = await db
-          .insert(subjects)
-          .values({ id, name: row.subject.trim() })
-          .returning();
-        subject = created;
-        subjectByName.set(subjectKey, subject);
-        createdSubjects += 1;
-      }
-
-      const gradeId = `g-${student.id}-${subject.id}-${row.date}`;
-      await db
-        .insert(grades)
-        .values({
-          id: gradeId,
-          studentId: student.id,
-          subjectId: subject.id,
-          value: row.value,
-          date: row.date,
-        })
-        .onConflictDoUpdate({
-          target: grades.id,
-          set: { value: row.value },
-        });
-      imported += 1;
-    }
-
-    await syncClassLessonRosters(classId);
-
-    res.json({
-      imported,
-      createdStudents,
-      createdSubjects,
-      classId,
-    });
-  } catch (error) {
-    next(error);
-  }
+  } catch (error) { next(error); }
 });

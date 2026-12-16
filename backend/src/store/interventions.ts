@@ -1,4 +1,4 @@
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { Intervention, InterventionStatus } from "@tanymtor/shared";
 import { db, pool } from "../db/client";
 import { interventions } from "../db/schema";
@@ -8,6 +8,7 @@ type Row = typeof interventions.$inferSelect;
 function toDomain(row: Row): Intervention {
   return {
     id: row.id,
+    assessmentType: row.assessmentType,
     signalId: row.signalId,
     studentId: row.studentId,
     subjectId: row.subjectId,
@@ -19,6 +20,9 @@ function toDomain(row: Row): Intervention {
     startedAt: row.startedAt.toISOString(),
     reviewAfterWeeks: row.reviewAfterWeeks,
     status: row.status as InterventionStatus,
+    closedAt: row.closedAt?.toISOString(),
+    completionNote: row.completionNote ?? undefined,
+    finalReview: row.finalReview ?? undefined,
   };
 }
 
@@ -50,14 +54,29 @@ export const interventionStore = {
   },
 
   async add(intervention: Intervention): Promise<Intervention> {
-    const [row] = await db
+    return db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${JSON.stringify([intervention.teacherId, intervention.studentId, intervention.subjectId, intervention.assessmentType ?? "FO"])}))`);
+    const [active] = await tx.select().from(interventions).where(and(
+      eq(interventions.teacherId, intervention.teacherId), eq(interventions.studentId, intervention.studentId),
+      eq(interventions.subjectId, intervention.subjectId), eq(interventions.assessmentType, intervention.assessmentType ?? "FO"),
+      inArray(interventions.status, ["active", "under_review"])));
+    if (active) throw Object.assign(new Error("По этому ученику, предмету и типу оценивания уже есть решение в работе"), { status: 409 });
+    const [row] = await tx
       .insert(interventions)
       .values({
         ...intervention,
         startedAt: new Date(intervention.startedAt),
+        closedAt: intervention.closedAt ? new Date(intervention.closedAt) : undefined,
       })
       .returning();
     return toDomain(row);
+    });
+  },
+
+  async close(id: string, input: Pick<Intervention, "status" | "closedAt" | "completionNote" | "finalReview">): Promise<Intervention | undefined> {
+    const [row] = await db.update(interventions).set({ ...input, closedAt: input.closedAt ? new Date(input.closedAt) : undefined })
+      .where(and(eq(interventions.id, id), inArray(interventions.status, ["active", "under_review"]))).returning();
+    return row ? toDomain(row) : undefined;
   },
 
   async nextId(): Promise<string> {

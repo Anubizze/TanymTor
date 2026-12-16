@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/store/useAuthStore";
 import { Loader2 } from "lucide-react";
+import { ForcedPasswordChange } from "./PasswordForm";
 
 export function AuthGuard({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -38,6 +39,8 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
   if (!currentUser || currentUser.role === "admin") {
     return null;
   }
+
+  if (currentUser.mustChangePassword) return <ForcedPasswordChange />;
 
   return <>{children}</>;
 }

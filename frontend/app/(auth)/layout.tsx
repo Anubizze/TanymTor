@@ -3,146 +3,55 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/store/useAuthStore";
-import {
-  GraduationCap,
-  Loader2,
-  LineChart,
-  ShieldCheck,
-  Sparkles,
-} from "lucide-react";
+import { GraduationCap, Loader2 } from "lucide-react";
 
-const highlights = [
-  {
-    icon: LineChart,
-    title: "Личная норма, не среднее",
-    text: "Сигнал — это падение относительно себя. Класс просел вместе — система это скажет.",
-  },
-  {
-    icon: Sparkles,
-    title: "Сигнал без диагноза",
-    text: "Красная цифра не лечит. Учитель фиксирует причину и действие — потом смотрит, сработало ли.",
-  },
-  {
-    icon: ShieldCheck,
-    title: "Журнал не обязан быть API",
-    text: "Пока нет BilimClass — CSV. Урок с плюсами и минусами сразу пишет оценки в ту же ленту.",
-  },
-];
-
-export default function AuthLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function AuthLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const currentUser = useAuthStore((s) => s.currentUser);
   const isHydrated = useAuthStore((s) => s.isHydrated);
-
   const restoreSession = useAuthStore((s) => s.restoreSession);
 
-  useEffect(() => {
-    if (!isHydrated) {
-      void restoreSession();
-    }
-  }, [isHydrated, restoreSession]);
+  useEffect(() => { if (!isHydrated) void restoreSession(); }, [isHydrated, restoreSession]);
+  useEffect(() => { if (isHydrated && currentUser) router.replace(currentUser.role === "admin" ? "/admin" : "/"); }, [isHydrated, currentUser, router]);
 
-  useEffect(() => {
-    if (!isHydrated || !currentUser) return;
-    router.replace(currentUser.role === "admin" ? "/admin" : "/");
-  }, [isHydrated, currentUser, router]);
-
-  if (!isHydrated && currentUser) {
-    return (
-      <div className="auth-backdrop flex min-h-screen items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-brand-300" />
-      </div>
-    );
-  }
-
-  if (currentUser) {
-    return null;
-  }
+  if (!isHydrated && currentUser) return <div className="auth-backdrop flex min-h-screen items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-brand-300" /></div>;
+  if (currentUser) return null;
 
   return (
-    <div className="flex min-h-screen">
-      <aside className="auth-backdrop relative hidden w-[46%] max-w-[620px] flex-col justify-between overflow-hidden p-12 lg:flex">
-        <div className="grid-lines pointer-events-none absolute inset-0 opacity-50" />
-        <div className="pointer-events-none absolute -left-24 top-1/4 h-72 w-72 animate-float rounded-full bg-brand-500/30 blur-3xl" />
-        <div className="pointer-events-none absolute -right-16 bottom-10 h-64 w-64 animate-drift rounded-full bg-accent-500/25 blur-3xl" />
-
-        <div className="relative flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-400 to-accent-500 text-white shadow-lg shadow-brand-500/40">
-            <GraduationCap size={22} />
-          </div>
-          <div>
-            <p className="text-[17px] font-bold tracking-tight text-white">
-              TanymTor
-            </p>
-            <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-slate-400">
-              Учёт успеваемости
-            </p>
-          </div>
-        </div>
-
-        <div className="relative max-w-md">
-          <h2 className="text-[34px] font-bold leading-[1.15] tracking-tight text-white">
-            Увидел падение.{" "}
-            <span className="text-gradient-light">Принял решение.</span>
-          </h2>
-          <p className="mt-4 text-[15px] leading-relaxed text-slate-400">
-            Не дашборд ради дашборда: урок, журнал, сигнал, вмешательство и
-            проверка через недели. Если после вашей работы ничего не сдвинулось —
-            это тоже ответ.
-          </p>
-
-          <ul className="mt-10 space-y-5">
-            {highlights.map(({ icon: Icon, title, text }) => (
-              <li key={title} className="flex gap-4">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.07] text-brand-300 backdrop-blur-sm">
-                  <Icon size={18} />
-                </span>
-                <div>
-                  <p className="text-sm font-semibold text-white">{title}</p>
-                  <p className="mt-1 text-[13px] leading-relaxed text-slate-400">
-                    {text}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <div className="relative flex items-center gap-6 border-t border-white/10 pt-6">
-          <div>
-            <p className="text-2xl font-bold tabular-nums text-white">14</p>
-            <p className="text-[11px] uppercase tracking-wider text-slate-500">
-              недель истории
-            </p>
-          </div>
-          <div className="h-8 w-px bg-white/10" />
-          <div>
-            <p className="text-2xl font-bold tabular-nums text-white">3</p>
-            <p className="text-[11px] uppercase tracking-wider text-slate-500">
-              уровня сигнала
-            </p>
-          </div>
-          <div className="h-8 w-px bg-white/10" />
-          <div>
-            <p className="text-2xl font-bold tabular-nums text-white">CSV</p>
-            <p className="text-[11px] uppercase tracking-wider text-slate-500">
-              строк CSV
-            </p>
-          </div>
-        </div>
-      </aside>
-
-      <div className="relative flex flex-1 items-center justify-center overflow-hidden bg-slate-50 px-6 py-12">
-        <div className="pointer-events-none absolute -right-32 -top-32 h-80 w-80 rounded-full bg-brand-100/60 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-32 -left-24 h-72 w-72 rounded-full bg-accent-400/10 blur-3xl" />
-        <div className="animate-fade-up relative z-10 w-full max-w-md">
-          {children}
+    <div className="flex min-h-dvh flex-col bg-brand-950 lg:flex-row">
+      <div className="px-6 pb-9 pt-[calc(1.75rem+env(safe-area-inset-top))] text-white lg:hidden">
+        <div className="mx-auto max-w-md">
+          <p className="flex items-center gap-2.5 text-xl font-semibold tracking-tight"><GraduationCap size={28} strokeWidth={1.6} className="text-brand-300" />TanymTor</p>
+          <p className="mt-7 text-balance text-[28px] font-semibold leading-[1.15] tracking-tight">Видно, кому из учеников нужна помощь</p>
         </div>
       </div>
+      <aside className="hidden w-[46%] max-w-[680px] flex-col justify-between bg-brand-950 px-12 py-11 text-white lg:flex xl:px-16">
+        <p className="flex items-center gap-3 text-[22px] font-semibold tracking-tight"><GraduationCap size={30} strokeWidth={1.6} className="text-brand-300" />TanymTor</p>
+
+        <div className="max-w-lg py-12">
+          <h2 className="text-[38px] font-semibold leading-[1.15] xl:text-[44px]">Видно, кому из учеников нужна помощь</h2>
+          <p className="mt-5 max-w-md text-[17px] leading-relaxed text-brand-100/85">TanymTor сравнивает оценки ученика с его собственной нормой и показывает, когда результат заметно снизился.</p>
+
+          <figure className="mt-10 max-w-md">
+            <div className="rounded-2xl bg-white p-5 text-slate-900">
+              <div className="flex items-start justify-between gap-4">
+                <div><p className="text-[17px] font-semibold">Ученик 7 «А»</p><p className="mt-0.5 text-sm text-slate-500">Математика</p></div>
+                <p className="text-[22px] tabular-nums text-slate-500">7,4 → <span className="font-semibold text-rose-700">5,8</span></p>
+              </div>
+              <svg viewBox="0 0 400 84" className="mt-4 w-full" aria-hidden="true">
+                <line x1="0" x2="400" y1="22" y2="22" stroke="#c3cdc8" strokeDasharray="4 5" />
+                <polyline points="6,24 71,18 136,25 201,20 266,32 331,52" fill="none" stroke="#20735b" strokeWidth="2.5" strokeLinejoin="round" />
+                <polyline points="331,52 394,72" fill="none" stroke="#be123c" strokeWidth="2.5" />
+                <circle cx="394" cy="72" r="4.5" fill="#be123c" />
+              </svg>
+              <p className="mt-3 text-sm leading-relaxed text-slate-600">Три недели подряд ниже личной нормы</p>
+            </div>
+            <figcaption className="mt-3 text-sm text-brand-200/80">Пример сигнала. Что делать дальше, решает учитель.</figcaption>
+          </figure>
+        </div>
+        <span />
+      </aside>
+      <div className="flex flex-1 justify-center rounded-t-[28px] bg-white px-6 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-8 lg:items-center lg:rounded-none lg:bg-slate-50 lg:px-10 lg:py-10"><div className="w-full max-w-md">{children}</div></div>
     </div>
   );
 }

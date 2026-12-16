@@ -1,9 +1,9 @@
 import { DEFAULT_STAGES, SEED_CLASSES, SEED_LESSONS, SEED_SUBJECTS } from "@/data/seed";
 import { buildLocalDemoGrades } from "@/data/seed-grades";
 import {
-  buildClassSeriesBySubject, buildStudentSeries, createIntervention,
-  evaluateStudentSubject, parseGradeCsv, reviewIntervention,
-  type Grade, type Intervention,
+  analyzeWeeklyGrades, configForType, createIntervention, EMPTY_SCHOOL_SETTINGS, parseSchoolSettings, passwordProblem,
+  parseGradeCsvReport, reviewIntervention, seriesKey,
+  type Grade, type Intervention, type AssessmentType, type SchoolSettings,
 } from "../../shared/src";
 import { ApiError } from "./api-error";
 import type { Teacher } from "./auth-types";
@@ -34,6 +34,8 @@ interface LocalDatabase {
   teachers: LocalTeacher[];
   classrooms: Record<string, Classroom>;
   sessions: Record<string, string>;
+  /** Absent in databases saved before school settings appeared. */
+  settings?: SchoolSettings;
 }
 
 function seedClassroom(): Classroom {
@@ -109,18 +111,29 @@ function syncRoster(room: Classroom, group: ClassGroup): void {
   if (room.seating[group.id]) room.seating[group.id] = pruneLayout(room.seating[group.id], new Set(group.students.map((student) => student.id)));
 }
 
-function analysis(room: Classroom) {
-  const students = room.classes.flatMap((group) => group.students);
+function analysis(room: Classroom, settings: SchoolSettings | undefined, assessmentType: AssessmentType = "FO") {
+  const students = room.classes.flatMap((group) => group.students.map((student) => ({ ...student, classId: group.id })));
   const names = new Map(students.map((student) => [student.id, student.name]));
   const lessonGrades: Grade[] = room.lessons.filter((lesson) => !lesson.isActive).flatMap((lesson) =>
     lesson.studentResults.filter((result) => names.has(result.studentId) && result.plusCount + result.minusCount > 0).map((result) => ({
       id: `${lesson.id}-${result.studentId}`, studentId: result.studentId, subjectId: lesson.subjectId,
-      date: lesson.date, value: Math.max(1, Math.round(result.percentage) / 10),
+      assessmentType: "LESSON" as const, date: lesson.date, value: Math.max(1, Math.round(result.percentage) / 10),
     })));
-  const series = buildStudentSeries([...lessonGrades, ...room.importedGrades]);
-  const classSeries = buildClassSeriesBySubject(series);
-  const results = series.map((item) => ({ ...evaluateStudentSubject(item, classSeries.get(item.subjectId)), studentName: names.get(item.studentId) ?? item.studentId }));
-  return { series, classSeries, results, names };
+  const report = analyzeWeeklyGrades([...lessonGrades, ...room.importedGrades].filter(g => (g.assessmentType ?? "FO") === assessmentType), students, room.subjects, configForType(assessmentType, settings));
+  if (assessmentType !== "FO") for (const result of report.results) if (result.status === "signal") result.signal.id += `:${assessmentType}`;
+  return { ...report, names };
+}
+
+interface Secrets { passwordDigest: string; currentDigest: string; temporaryPassword: string }
+
+async function digest(email: string, password: string): Promise<string> {
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${email}:${password}`));
+  return Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+const DEMO_PASSWORDS: Record<string, string> = { "demo-teacher": "teacher123", "admin-root": "admin123" };
+function passwordMatches(user: LocalTeacher, candidateDigest: string, password: unknown): boolean {
+  return user.passwordDigest ? user.passwordDigest === candidateDigest : DEMO_PASSWORDS[user.id] === password;
 }
 
 // This is a browser demo, not server authentication. Everything stays in this browser.
@@ -130,23 +143,30 @@ export async function localApi<T>(path: string, init: RequestInit = {}, token: s
   const password = String(body.password ?? "");
   const email = text(body.email).toLowerCase();
   // Finish asynchronous work before reading storage so concurrent requests cannot overwrite newer changes.
-  let passwordDigest = "";
-  if (path === "/api/auth/register" || path.endsWith("/login")) {
-    const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${email}:${password}`));
-    passwordDigest = Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  let passwordDigest = "", currentDigest = "", temporaryPassword = "";
+  if (path === "/api/auth/register" || path.endsWith("/login")) passwordDigest = await digest(email, password);
+  if (path === "/api/auth/password" || path.endsWith("/reset-password")) {
+    const before = readDatabase();
+    const userId = path === "/api/auth/password" ? (token ? before.sessions[token] : undefined) : path.split("/").at(-2);
+    const owner = before.teachers.find((user) => user.id === userId)?.email ?? "";
+    temporaryPassword = crypto.randomUUID().replaceAll("-", "").slice(0, 14);
+    currentDigest = await digest(owner, String(body.currentPassword ?? ""));
+    passwordDigest = await digest(owner, path === "/api/auth/password" ? String(body.newPassword ?? "") : temporaryPassword);
   }
   const data = readDatabase();
-  const result = dispatch(data, path, method, body, token, passwordDigest);
+  const url = new URL(path, "http://local");
+  const type = String(body.assessmentType ?? url.searchParams.get("assessmentType") ?? "FO") as AssessmentType;
+  if (!["FO", "SOR", "SOCH", "LESSON"].includes(type)) throw new ApiError(400, "Неизвестный тип оценивания");
+  const result = dispatch(data, url.pathname, method, body, token, { passwordDigest, currentDigest, temporaryPassword }, type);
   if (method !== "GET") saveDatabase(data);
   return structuredClone(result) as T;
 }
 
-function dispatch(data: LocalDatabase, path: string, method: string, body: Record<string, unknown>, token: string | null, passwordDigest: string): unknown {
+function dispatch(data: LocalDatabase, path: string, method: string, body: Record<string, unknown>, token: string | null, { passwordDigest, currentDigest, temporaryPassword }: Secrets, assessmentType: AssessmentType): unknown {
   const email = text(body.email).toLowerCase();
   if (method === "POST" && (path === "/api/auth/login" || path === "/api/auth/admin/login")) {
     const user = data.teachers.find((item) => item.email === email);
-    const demoPasswords: Record<string, string> = { "demo-teacher": "teacher123", "admin-root": "admin123" };
-    if (!user || (user.passwordDigest ? user.passwordDigest !== passwordDigest : demoPasswords[user.id] !== body.password)) throw new ApiError(401, "Неверный email или пароль");
+    if (!user || !passwordMatches(user, passwordDigest, body.password)) throw new ApiError(401, "Неверный email или пароль");
     if (path === "/api/auth/login" && user.role === "admin") throw new ApiError(403, "Это админ-аккаунт. Войдите через /admin/login");
     if (path === "/api/auth/admin/login" && user.role !== "admin") throw new ApiError(403, "Учителя входят на обычной странице входа.");
     if (user.status !== "approved") throw new ApiError(403, user.status === "pending" ? "Аккаунт ждёт одобрения администратора." : "Заявка отклонена.");
@@ -157,7 +177,9 @@ function dispatch(data: LocalDatabase, path: string, method: string, body: Recor
     return { token: session, teacher: publicTeacher(user) };
   }
   if (method === "POST" && path === "/api/auth/register") {
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || text(body.name).length < 2 || String(body.password ?? "").length < 6) throw new ApiError(400, "Проверьте имя, email и пароль (минимум 6 символов).");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || text(body.name).length < 2) throw new ApiError(400, "Проверьте имя и email.");
+    const problem = passwordProblem(String(body.password ?? ""), email);
+    if (problem) throw new ApiError(400, problem);
     if (data.teachers.some((user) => user.email === email)) throw new ApiError(409, "Пользователь с таким email уже существует");
     const user: LocalTeacher = { id: id("teacher"), email, name: text(body.name), school: text(body.school) || null, passwordDigest, role: "teacher", status: "pending", createdAt: new Date().toISOString(), approvedAt: null, approvedBy: null };
     data.teachers.push(user);
@@ -171,9 +193,32 @@ function dispatch(data: LocalDatabase, path: string, method: string, body: Recor
   const user = data.teachers.find((item) => item.id === (token ? data.sessions[token] : undefined));
   if (!user || user.status !== "approved") throw new ApiError(401, "Нужно войти в аккаунт");
   if (path === "/api/auth/me" && method === "GET") return { teacher: publicTeacher(user) };
+  if (path === "/api/auth/password" && method === "POST") {
+    const problem = passwordProblem(String(body.newPassword ?? ""), user.email);
+    if (problem) throw new ApiError(400, problem);
+    if (!passwordMatches(user, currentDigest, body.currentPassword)) throw new ApiError(400, "Текущий пароль указан неверно");
+    if (body.currentPassword === body.newPassword) throw new ApiError(400, "Новый пароль должен отличаться от текущего");
+    user.passwordDigest = passwordDigest;
+    user.mustChangePassword = false;
+    return { token, teacher: publicTeacher(user) };
+  }
+  if (user.mustChangePassword) throw new ApiError(403, "Сначала смените временный пароль");
 
   if (path.startsWith("/api/admin/")) {
     if (user.role !== "admin") throw new ApiError(403, "Нужны права администратора");
+    if (path === "/api/admin/settings" && method === "GET") return { settings: data.settings ?? EMPTY_SCHOOL_SETTINGS };
+    if (path === "/api/admin/settings" && method === "PUT") {
+      try { data.settings = parseSchoolSettings(body); } catch (error) { throw new ApiError(400, (error as Error).message); }
+      return { settings: data.settings };
+    }
+    const reset = path.match(/^\/api\/admin\/teachers\/([^/]+)\/reset-password$/);
+    if (reset && method === "POST") {
+      const teacher = required(data.teachers.find((item) => item.id === reset[1] && item.role === "teacher"), "Учитель не найден");
+      teacher.passwordDigest = passwordDigest;
+      teacher.mustChangePassword = true;
+      for (const [key, userId] of Object.entries(data.sessions)) if (userId === teacher.id) delete data.sessions[key];
+      return { temporaryPassword };
+    }
     if (path === "/api/admin/teachers" && method === "GET") return { teachers: data.teachers.filter((item) => item.role === "teacher").map(publicTeacher) };
     const decision = path.match(/^\/api\/admin\/teachers\/([^/]+)\/(approve|reject)$/);
     if (decision && method === "POST") {
@@ -254,7 +299,9 @@ function dispatch(data: LocalDatabase, path: string, method: string, body: Recor
   }
   if (path === "/api/classroom/import" && method === "POST") {
     const group = required(room.classes.find((item) => item.id === body.classId), "Класс не найден");
-    const parsed = parseGradeCsv(text(body.csv));
+    const report = parseGradeCsvReport(text(body.csv));
+    if (report.errors.length) throw new ApiError(400, report.errors.map(e => `Строка ${e.row}: ${e.message}`).join("; "));
+    const parsed = report.rows;
     if (!parsed.length) throw new ApiError(400, "В файле нет строк с оценками");
     let createdStudents = 0, createdSubjects = 0;
     for (const row of parsed) {
@@ -262,7 +309,7 @@ function dispatch(data: LocalDatabase, path: string, method: string, body: Recor
       if (!student) { student = { id: id("student"), name: row.name }; group.students.push(student); createdStudents++; }
       let subject = room.subjects.find((item) => normalized(item.name) === normalized(row.subject));
       if (!subject) { subject = { id: id("subject"), name: row.subject }; room.subjects.push(subject); createdSubjects++; }
-      const grade: Grade = { id: `import-${student.id}-${subject.id}-${row.date}`, studentId: student.id, subjectId: subject.id, date: row.date, value: row.value };
+      const grade: Grade = { id: row.externalId ? `import-${group.id}-${row.externalId}` : `import-${student.id}-${subject.id}-${row.date}-${row.assessmentType}`, assessmentType: row.assessmentType, studentId: student.id, subjectId: subject.id, date: row.date, value: row.value };
       room.importedGrades = room.importedGrades.filter((item) => item.id !== grade.id);
       room.importedGrades.push(grade);
     }
@@ -270,29 +317,48 @@ function dispatch(data: LocalDatabase, path: string, method: string, body: Recor
     return { imported: parsed.length, createdStudents, createdSubjects, classId: group.id };
   }
   if (path === "/api/signals" && method === "GET") {
-    const { results } = analysis(room);
-    return { source: "Локальные данные", generatedAt: new Date().toISOString(), counts: {
+    const { results, weekStart, periodEnd, latestGradeDate, criteria } = analysis(room, data.settings, assessmentType);
+    return { source: "Локальные данные", generatedAt: new Date().toISOString(), weekStart, periodEnd, latestGradeDate, criteria, counts: {
       signals: results.filter((item) => item.status === "signal").length,
       stable: results.filter((item) => item.status === "stable").length,
       insufficientData: results.filter((item) => item.status === "insufficient_data").length,
     }, results };
   }
   if (path === "/api/interventions") {
-    const snapshot = analysis(room);
-    if (method === "GET") return { interventions: room.interventions.map((intervention) => {
+    const snapshot = analysis(room, data.settings, assessmentType);
+    if (method === "GET") return { interventions: room.interventions.filter(i => (i.assessmentType ?? "FO") === assessmentType).map((intervention) => {
       const series = snapshot.series.find((item) => item.studentId === intervention.studentId && item.subjectId === intervention.subjectId);
       return { intervention, studentName: snapshot.names.get(intervention.studentId) ?? intervention.studentId,
-        review: series ? reviewIntervention(intervention, series, snapshot.classSeries.get(intervention.subjectId)) : null };
+        review: intervention.finalReview ?? (series ? reviewIntervention(intervention, series, snapshot.classSeriesByPair.get(seriesKey(intervention.studentId, intervention.subjectId)), snapshot.criteria) : null) };
     }) };
     if (method === "POST") {
-      if (!text(body.presumedCause) || !text(body.action)) throw new ApiError(400, "Укажите предполагаемую причину и действие");
+      if (typeof body.action !== "string" || !body.action.trim() || (body.presumedCause !== undefined && typeof body.presumedCause !== "string")) throw new ApiError(400, "Укажите действие учителя");
+      const reviewAfterWeeks = body.reviewAfterWeeks ?? configForType(assessmentType).reviewAfterWeeks;
+      if (!Number.isInteger(reviewAfterWeeks) || Number(reviewAfterWeeks) < 1 || Number(reviewAfterWeeks) > 12) throw new ApiError(400, "Срок проверки — целое число от 1 до 12 недель");
       const found = snapshot.results.find((item) => item.status === "signal" && item.signal.id === body.signalId);
       if (!found || found.status !== "signal") throw new ApiError(404, "Сигнал не найден");
       if (room.interventions.some((item) => item.signalId === body.signalId)) throw new ApiError(409, "По этому сигналу уже зарегистрировано вмешательство");
-      const intervention = createIntervention({ id: id("intervention"), signal: found.signal, teacherId: user.id, presumedCause: text(body.presumedCause), action: text(body.action) });
+      if (room.interventions.some((item) => item.studentId === found.studentId && item.subjectId === found.subjectId && (item.assessmentType ?? "FO") === assessmentType && (item.status === "active" || item.status === "under_review"))) throw new ApiError(409, "По ученику и предмету уже есть решение в работе");
+      const intervention = createIntervention({ id: id("intervention"), signal: found.signal, teacherId: user.id, presumedCause: text(body.presumedCause) || "Нужна диагностика — причина пока неясна", action: text(body.action), reviewAfterWeeks: Number(reviewAfterWeeks) });
+      intervention.assessmentType = assessmentType;
       room.interventions.push(intervention);
       return { intervention };
     }
+  }
+  const decision = path.match(/^\/api\/interventions\/([^/]+)$/);
+  if (decision && method === "PATCH") {
+    const intervention = required(room.interventions.find((item) => item.id === decision[1]), "Решение не найдено");
+    if (intervention.status === "completed" || intervention.status === "cancelled") throw new ApiError(409, "Решение уже закрыто");
+    if ((body.status !== "completed" && body.status !== "cancelled") || typeof body.completionNote !== "string" || !body.completionNote.trim()) throw new ApiError(400, "Укажите итог учителя и статус completed или cancelled");
+    const snapshot = analysis(room, data.settings, intervention.assessmentType);
+    const series = snapshot.series.find((item) => item.studentId === intervention.studentId && item.subjectId === intervention.subjectId);
+    const review = series ? reviewIntervention(intervention, series, snapshot.classSeriesByPair.get(seriesKey(intervention.studentId, intervention.subjectId)), snapshot.criteria) : null;
+    if (body.status === "completed" && (!review?.readyForReview || review.outcome === "inconclusive")) throw new ApiError(409, "Для завершения дождитесь срока проверки и достаточных новых данных");
+    intervention.status = body.status;
+    intervention.closedAt = new Date().toISOString();
+    intervention.completionNote = body.completionNote.trim();
+    if (review) intervention.finalReview = review;
+    return { intervention };
   }
   throw new ApiError(404, "Действие не найдено в локальном режиме");
 }

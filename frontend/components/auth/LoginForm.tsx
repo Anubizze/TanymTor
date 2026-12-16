@@ -4,7 +4,6 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  GraduationCap,
   Eye,
   EyeOff,
   Loader2,
@@ -17,6 +16,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { DEMO_CREDENTIALS, useAuthStore } from "@/store/useAuthStore";
 import { LocalDataNotice } from "@/components/data/LocalDataNotice";
+import { SHOW_DEMO_LOGIN } from "@/lib/data-mode";
 
 export function LoginForm() {
   const router = useRouter();
@@ -52,22 +52,17 @@ export function LoginForm() {
   return (
     <div>
       <LocalDataNotice />
-      <div className="mb-8 lg:hidden">
-        <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-500 to-accent-600 text-white shadow-lg shadow-brand-500/40">
-          <GraduationCap size={24} />
-        </div>
-      </div>
 
-      <div className="mb-7">
-        <h1 className="text-[28px] font-bold tracking-tight text-slate-900">
-          С возвращением
+      <div className="mb-6 lg:mb-7">
+        <h1 className="text-[26px] font-semibold leading-tight lg:text-[32px] text-slate-900">
+          Вход
         </h1>
-        <p className="mt-2 text-sm text-slate-500">
-          Войдите, чтобы продолжить работу с классом
+        <p className="mt-2 text-[15px] leading-relaxed text-slate-500">
+          Кабинет учителя
         </p>
       </div>
 
-      <div className="rounded-2xl border border-slate-200/70 bg-white p-7 shadow-[0_1px_2px_0_rgb(15_23_42/0.04),0_14px_34px_-16px_rgb(15_23_42/0.18)]">
+      <div className="lg:rounded-2xl lg:border lg:border-slate-200 lg:bg-white lg:p-7">
         <form onSubmit={handleSubmit} className="space-y-4">
           <Input
             label="Email"
@@ -94,7 +89,7 @@ export function LoginForm() {
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
-              className="absolute right-3.5 top-[35px] text-slate-400 transition-colors hover:text-slate-600"
+              className="absolute right-0.5 top-[26px] flex h-11 w-11 items-center justify-center text-slate-500 transition-colors hover:text-slate-600"
               tabIndex={-1}
               aria-label={showPassword ? "Скрыть пароль" : "Показать пароль"}
             >
@@ -121,28 +116,22 @@ export function LoginForm() {
           </Button>
         </form>
 
-        <div className="my-5 flex items-center gap-3">
-          <span className="h-px flex-1 bg-slate-200" />
-          <span className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
-            или
-          </span>
-          <span className="h-px flex-1 bg-slate-200" />
-        </div>
+        <p className="mt-4 text-center text-sm text-slate-500">Забыли пароль? Администратор школы выдаст временный.</p>
 
-        <button
+        {SHOW_DEMO_LOGIN && <button
           type="button"
           onClick={fillDemo}
-          className="group flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-brand-200 bg-brand-50/60 px-4 py-2.5 text-[13px] font-medium text-brand-700 transition-all hover:border-brand-300 hover:bg-brand-50"
+          className="group mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-[10px] px-4 text-[15px] font-medium text-brand-700 transition-colors hover:bg-brand-50"
         >
           <Wand2
             size={15}
             className="transition-transform group-hover:-rotate-12"
           />
           Заполнить демо-аккаунт
-        </button>
+        </button>}
       </div>
 
-        <p className="mt-6 text-center text-sm text-slate-500">
+        <p className="mt-6 text-center text-[15px] text-slate-500">
         Нет аккаунта?{" "}
         <Link
           href="/register"
@@ -151,7 +140,7 @@ export function LoginForm() {
           Зарегистрироваться
         </Link>
       </p>
-      <p className="mt-2 text-center text-sm text-slate-400">
+      <p className="mt-2 text-center text-[15px] text-slate-500">
         Админ?{" "}
         <Link
           href="/admin/login"

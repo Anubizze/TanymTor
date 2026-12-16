@@ -1,10 +1,20 @@
 "use client";
 
 import { useEffect } from "react";
+import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Loader2, Shield } from "lucide-react";
 import { useAuthStore } from "@/store/useAuthStore";
+import { ForcedPasswordChange } from "@/components/auth/PasswordForm";
 import { LocalDataNotice } from "@/components/data/LocalDataNotice";
+import { cn } from "@/lib/utils";
+
+const sections = [
+  { href: "/admin", label: "Учителя" },
+  { href: "/admin/settings", label: "Критерии и каникулы" },
+  { href: "/admin/log", label: "Журнал доступа" },
+  { href: "/admin/account", label: "Пароль" },
+];
 
 export default function AdminLayout({
   children,
@@ -49,26 +59,22 @@ export default function AdminLayout({
   }
 
   if (currentUser?.role !== "admin") return null;
+  if (currentUser.mustChangePassword) return <ForcedPasswordChange />;
 
   return (
     <div className="min-h-screen bg-slate-50">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
-          <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500 to-accent-600 text-white">
-              <Shield size={18} />
-            </span>
-            <div>
-              <p className="text-sm font-bold text-slate-900">Админка TanymTor</p>
-              <p className="text-[11px] uppercase tracking-wider text-slate-400">
-                Одобрение учителей
-              </p>
-            </div>
-          </div>
-          <p className="text-sm text-slate-500">{currentUser.name}</p>
+      <header className="bg-brand-950 text-white">
+        <div className="mx-auto flex min-h-16 max-w-5xl items-center justify-between gap-4 px-5 sm:px-6">
+          <p className="flex items-center gap-2.5 text-lg font-semibold tracking-tight"><Shield size={22} className="text-brand-300" />TanymTor</p>
+          <p className="truncate text-[15px] text-brand-100">{currentUser.name}</p>
         </div>
+        <nav aria-label="Разделы администратора" className="mx-auto flex max-w-5xl gap-1 overflow-x-auto px-3 pb-2 sm:px-4">
+          {sections.map(({ href, label }) => (
+            <Link key={href} href={href} aria-current={pathname === href ? "page" : undefined} className={cn("flex min-h-11 shrink-0 items-center rounded-lg px-3 text-[15px]", pathname === href ? "bg-white font-medium text-brand-900" : "text-brand-100 hover:bg-white/10")}>{label}</Link>
+          ))}
+        </nav>
       </header>
-      <main className="mx-auto max-w-5xl px-6 py-8"><LocalDataNotice />{children}</main>
+      <main className="mx-auto max-w-5xl px-5 py-8 sm:px-6"><LocalDataNotice />{children}</main>
     </div>
   );
 }

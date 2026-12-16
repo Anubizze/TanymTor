@@ -6,8 +6,13 @@ import type {
   WeeklyPoint,
 } from "./types";
 
+/** School calendar in Kazakhstan (UTC+5), independent of the server timezone. */
+export function schoolDate(now: Date = new Date()): string {
+  return new Date(now.getTime() + 5 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
 export function isoWeekStart(dateISO: string): string {
-  const date = new Date(dateISO);
+  const date = new Date(dateISO.includes("T") ? `${schoolDate(new Date(dateISO))}T00:00:00.000Z` : dateISO);
   const utc = new Date(
     Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate())
   );

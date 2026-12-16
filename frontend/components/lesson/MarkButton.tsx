@@ -1,32 +1,39 @@
 "use client";
 
+import { Minus, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface MarkButtonProps {
   mark: "+" | "-";
   active: boolean;
+  large?: boolean;
   onClick: () => void;
 }
 
-export function MarkButton({ mark, active, onClick }: MarkButtonProps) {
+export function MarkButton({ mark, active, large = false, onClick }: MarkButtonProps) {
   const isPlus = mark === "+";
+  const Icon = isPlus ? Plus : Minus;
 
   return (
     <button
+      type="button"
       onClick={onClick}
-      className={cn(
-        "ring-focus flex h-9 w-9 items-center justify-center rounded-xl text-sm font-bold transition-all duration-200 active:scale-90",
-        isPlus
-          ? active
-            ? "scale-105 bg-gradient-to-br from-emerald-400 to-teal-600 text-white shadow-[0_6px_16px_-6px_rgb(16_185_129/0.8)]"
-            : "bg-slate-100 text-slate-400 hover:bg-emerald-50 hover:text-emerald-600"
-          : active
-            ? "scale-105 bg-gradient-to-br from-rose-400 to-red-600 text-white shadow-[0_6px_16px_-6px_rgb(244_63_94/0.8)]"
-            : "bg-slate-100 text-slate-400 hover:bg-rose-50 hover:text-rose-500"
-      )}
+      aria-pressed={active}
+      aria-label={isPlus ? "Справился" : "Не справился"}
       title={isPlus ? "Справился" : "Не справился"}
+      className={cn(
+        "ring-focus flex touch-manipulation items-center justify-center border transition-colors duration-150 active:scale-95",
+        large ? "h-12 w-13 rounded-xl" : "h-10 w-10 rounded-[10px]",
+        active
+          ? isPlus
+            ? "border-brand-600 bg-brand-600 text-white"
+            : "border-rose-600 bg-rose-600 text-white"
+          : isPlus
+            ? "border-slate-200 bg-white text-slate-500 hover:border-brand-400 hover:bg-brand-50 hover:text-brand-700"
+            : "border-slate-200 bg-white text-slate-500 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700"
+      )}
     >
-      {mark}
+      <Icon size={large ? 22 : 17} strokeWidth={2.4} />
     </button>
   );
 }

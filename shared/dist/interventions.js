@@ -4,6 +4,7 @@ exports.REVIEW_CAVEAT = void 0;
 exports.createIntervention = createIntervention;
 exports.reviewIntervention = reviewIntervention;
 const config_1 = require("./config");
+const calendar_1 = require("./calendar");
 const series_1 = require("./series");
 const stats_1 = require("./stats");
 const text_1 = require("./text");
@@ -20,42 +21,54 @@ function createIntervention(input) {
         action: input.action,
         baseline: input.signal.baseline,
         dropLevel: input.signal.current,
-        startedAt: input.startedAt ?? input.signal.weekStart,
+        startedAt: input.startedAt ?? new Date().toISOString(),
         reviewAfterWeeks: input.reviewAfterWeeks ?? config.reviewAfterWeeks,
         status: "active",
     };
 }
 function reviewIntervention(intervention, series, classSeries, config = config_1.defaultConfig, reviewedAt = new Date().toISOString()) {
-    const observed = series.points.filter((point) => point.weekStart > intervention.startedAt &&
-        point.gradeCount >= config.minGradesPerWeek);
+    if (intervention.finalReview)
+        return intervention.finalReview;
+    const startWeek = (0, series_1.isoWeekStart)(intervention.startedAt);
+    const reviewDate = (0, series_1.schoolDate)(new Date(reviewedAt));
+    const completedWeek = (0, calendar_1.schoolWeekAtOrBefore)((0, series_1.addWeeks)((0, series_1.isoWeekStart)(reviewDate), -1), config.vacations);
+    const oldestAllowed = (0, calendar_1.shiftSchoolWeeksBack)(completedWeek, config.observationMaxAgeWeeks, config.vacations);
+    const startDate = intervention.startedAt.includes("T") ? (0, series_1.schoolDate)(new Date(intervention.startedAt)) : intervention.startedAt;
+    const dueAt = (0, series_1.addWeeks)(startDate, intervention.reviewAfterWeeks);
+    const readyForReview = reviewDate >= dueAt;
+    const observed = series.points.filter((point) => point.weekStart > startWeek && point.weekStart <= completedWeek &&
+        point.gradeCount >= config.minGradesPerWeek && !(0, calendar_1.isVacationWeek)(point.weekStart, config.vacations)).sort((a, b) => a.weekStart.localeCompare(b.weekStart));
     const latest = observed[observed.length - 1];
-    if (!latest || observed.length < config.sustainedWeeksForOutcome) {
+    const dataThrough = latest ? (0, series_1.addDays)(latest.weekStart, 6) : null;
+    const enoughRecentWeeks = observed.slice(-config.sustainedWeeksForOutcome).every((point, index, tail) => index === 0 || follows(tail[index - 1], point, config));
+    if (!readyForReview || !latest || latest.weekStart < oldestAllowed || !enoughRecentWeeks || observed.length < config.sustainedWeeksForOutcome) {
         return {
             interventionId: intervention.id,
             reviewedAt,
             weeksObserved: observed.length,
             levelNow: latest?.average ?? null,
-            changeSinceDrop: 0,
-            changeVsBaseline: 0,
+            changeSinceDrop: latest ? (0, stats_1.round)(latest.average - intervention.dropLevel) : 0,
+            changeVsBaseline: latest ? (0, stats_1.round)(latest.average - intervention.baseline) : 0,
             classChangeSamePeriod: 0,
             adjustedChange: 0,
             sustainedWeeks: 0,
             outcome: "inconclusive",
-            message: `После начала работы прошло ${(0, text_1.pluralWeeks)(observed.length)} с достаточным количеством оценок. Для вывода о результате нужно не менее ${(0, text_1.pluralWeeks)(config.sustainedWeeksForOutcome)}.`,
+            message: config.observationMaxAgeWeeks ? `${!readyForReview ? `Проверка запланирована на ${dueAt}. ` : ""}Новых работ после начала: ${observed.length}. Минимум для вывода: ${config.sustainedWeeksForOutcome}, последняя не старше ${(0, text_1.pluralWeeks)(config.observationMaxAgeWeeks)}.` : `${!readyForReview ? `Проверка запланирована на ${dueAt}. ` : ""}После начала работы доступно ${(0, text_1.pluralWeeks)(observed.length)} с достаточным количеством оценок. Для вывода о результате нужно не менее ${(0, text_1.pluralWeeks)(config.sustainedWeeksForOutcome)} подряд, включая последнюю завершённую неделю.`,
             caveat: exports.REVIEW_CAVEAT,
+            dueAt, readyForReview, dataThrough,
         };
     }
     const classChange = classSeries
-        ? getClassChange(classSeries, intervention.startedAt, latest.weekStart)
+        ? getClassChange(classSeries, startWeek, latest.weekStart)
         : 0;
     const changeSinceDrop = (0, stats_1.round)(latest.average - intervention.dropLevel);
     const changeVsBaseline = (0, stats_1.round)(latest.average - intervention.baseline);
     const adjustedChange = (0, stats_1.round)(changeSinceDrop - classChange);
     const recoveryLevel = intervention.baseline - config.recoveryTolerance;
-    const sustainedWeeks = countSustained(observed, recoveryLevel);
+    const sustainedWeeks = countSustained(observed, recoveryLevel, config);
     const outcome = decideOutcome({
         changeVsBaseline,
-        adjustedChange,
+        changeSinceDrop,
         sustainedWeeks,
         config,
     });
@@ -79,25 +92,31 @@ function reviewIntervention(intervention, series, classSeries, config = config_1
             config,
         }),
         caveat: exports.REVIEW_CAVEAT,
+        dueAt, readyForReview, dataThrough,
     };
 }
 function decideOutcome(args) {
-    const { changeVsBaseline, adjustedChange, sustainedWeeks, config } = args;
-    if (adjustedChange <= -config.minAbsoluteDrop)
+    const { changeVsBaseline, changeSinceDrop, sustainedWeeks, config } = args;
+    if (changeSinceDrop <= -config.minAbsoluteDrop)
         return "worsened";
     const reachedBaseline = changeVsBaseline >= -config.recoveryTolerance;
     const heldLongEnough = sustainedWeeks >= config.sustainedWeeksForOutcome;
-    if (reachedBaseline && heldLongEnough && adjustedChange > 0) {
+    if (reachedBaseline && heldLongEnough && changeSinceDrop > 0) {
         return "recovered";
     }
-    if (adjustedChange >= config.minAbsoluteDrop)
+    if (changeSinceDrop >= config.minAbsoluteDrop)
         return "partial";
     return "no_change";
 }
-function countSustained(points, level) {
+function follows(earlier, later, config) {
+    return config.observationMaxAgeWeeks > 0 || (0, calendar_1.areAdjacentSchoolWeeks)(earlier.weekStart, later.weekStart, config.vacations);
+}
+function countSustained(points, level, config) {
     let count = 0;
     for (let i = points.length - 1; i >= 0; i--) {
         if (points[i].average < level)
+            break;
+        if (i < points.length - 1 && !follows(points[i], points[i + 1], config))
             break;
         count++;
     }
@@ -117,11 +136,11 @@ function buildReviewMessage(args) {
     const to = (0, text_1.formatScore)(levelNow);
     const baseline = (0, text_1.formatScore)(intervention.baseline);
     const classNote = Math.abs(classChange) >= args.config.classWideDropThreshold
-        ? ` За тот же период средний балл класса изменился на ${(0, text_1.formatScore)(classChange)} — это учтено при оценке.`
+        ? ` За тот же период средний балл класса изменился на ${(0, text_1.formatScore)(classChange)}. Это контекст для интерпретации динамики, а не доказательство причины изменения.`
         : "";
     switch (outcome) {
         case "recovered":
-            return `После дополнительной работы наблюдается положительная динамика: средний результат повысился с ${from} до ${to} и держится ${(0, text_1.pluralWeeks)(sustainedWeeks)} на уровне до снижения (${baseline}).${classNote}`;
+            return `После дополнительной работы наблюдается положительная динамика: средний результат повысился с ${from} до ${to} и держится ${args.config.observationMaxAgeWeeks ? `работ подряд: ${sustainedWeeks},` : (0, text_1.pluralWeeks)(sustainedWeeks)} на уровне до снижения (${baseline}).${classNote}`;
         case "partial":
             return `Наблюдается положительная динамика: средний результат повысился с ${from} до ${to}, но пока не закрепился на уровне до снижения (${baseline}). Рекомендуется продолжить работу.${classNote}`;
         case "worsened":

@@ -87,12 +87,23 @@ const WEEKLY_GRADES: Record<string, number[][]> = {
   ],
 };
 
-export function buildDemoGrades(now: Date = new Date()): Grade[] {
+/** Ровная успеваемость для остальных учеников, чтобы у класса было достаточно данных. */
+function steadyWeeks(studentIndex: number): number[][] {
+  const base = 6 + (studentIndex % 3);
+  return Array.from({ length: WEEK_COUNT }, (_, week) =>
+    [0, 1, 2].map((i) => base + ((studentIndex + week + i) % 3 === 0 ? 1 : 0))
+  );
+}
+
+export function buildDemoGrades(
+  now: Date = new Date(),
+  students: StudentRef[] = DEMO_STUDENTS
+): Grade[] {
   const currentWeek = isoWeekStart(now.toISOString());
   const grades: Grade[] = [];
 
-  for (const student of DEMO_STUDENTS) {
-    const weeks = WEEKLY_GRADES[student.id] ?? [];
+  for (const [studentIndex, student] of students.entries()) {
+    const weeks = WEEKLY_GRADES[student.id] ?? steadyWeeks(studentIndex);
 
     weeks.forEach((values, weekIndex) => {
       const weekStart = addWeeks(currentWeek, weekIndex - (WEEK_COUNT - 1));

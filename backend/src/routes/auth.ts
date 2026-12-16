@@ -1,17 +1,50 @@
 import bcrypt from "bcryptjs";
-import { Router } from "express";
+import { randomUUID } from "node:crypto";
+import { Router, type Request, type Response } from "express";
+import { passwordProblem } from "@tanymtor/shared";
 import { eq } from "drizzle-orm";
 import { db } from "../db/client";
 import { teachers } from "../db/schema";
 import {
   attachSession,
   clearSession,
+  revokeSession,
   publicTeacher,
   requireAuth,
   type AuthedRequest,
 } from "../middleware/auth";
+import { accountAttempts, addressAttempts, registrations } from "../lib/rate-limit";
+import { isBlockedDemoLogin, passwordMatches, setPassword } from "../services/accounts";
 
 export const authRouter = Router();
+
+function tooManyAttempts(res: Response, seconds: number): void {
+  res.setHeader("Retry-After", String(seconds));
+  res.status(429).json({ error: `Слишком много попыток. Повторите через ${Math.ceil(seconds / 60)} мин.` });
+}
+
+/** Checks limits and the password. Sends the error itself and returns null when the login must stop. */
+async function findUserByPassword(req: Request, res: Response, email: string, password: string) {
+  const address = req.ip ?? "unknown";
+  const wait = addressAttempts.take(address) || accountAttempts.take(email);
+  if (wait) {
+    tooManyAttempts(res, wait);
+    return null;
+  }
+  const [user] = await db.select().from(teachers).where(eq(teachers.email, email)).limit(1);
+  res.locals.accountId = user?.id;
+  if (!(await passwordMatches(password, user?.passwordHash))) {
+    res.status(401).json({ error: "Неверный email или пароль" });
+    return null;
+  }
+  if (isBlockedDemoLogin(user.id, password)) {
+    res.status(403).json({ error: "Демо-пароль отключён на рабочем сервере" });
+    return null;
+  }
+  accountAttempts.clear(email);
+  addressAttempts.refund(address);
+  return user;
+}
 
 function validateEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
@@ -29,16 +62,8 @@ authRouter.post("/login", async (req, res, next) => {
       return;
     }
 
-    const [user] = await db
-      .select()
-      .from(teachers)
-      .where(eq(teachers.email, email))
-      .limit(1);
-
-    if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
-      res.status(401).json({ error: "Неверный email или пароль" });
-      return;
-    }
+    const user = await findUserByPassword(req, res, email, password);
+    if (!user) return;
 
     if (user.role === "admin") {
       res.status(403).json({
@@ -62,7 +87,7 @@ authRouter.post("/login", async (req, res, next) => {
     }
 
     const teacher = publicTeacher(user);
-    const token = attachSession(res, teacher);
+    const token = await attachSession(res, teacher);
     res.json({ token, teacher });
   } catch (error) {
     next(error);
@@ -81,18 +106,10 @@ authRouter.post("/admin/login", async (req, res, next) => {
       return;
     }
 
-    const [user] = await db
-      .select()
-      .from(teachers)
-      .where(eq(teachers.email, email))
-      .limit(1);
+    const user = await findUserByPassword(req, res, email, password);
+    if (!user) return;
 
-    if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
-      res.status(401).json({ error: "Неверный email или пароль" });
-      return;
-    }
-
-    if (user.role !== "admin") {
+    if (user.role !== "admin" || user.status !== "approved") {
       res.status(403).json({
         error: "Это не админ. Учителя входят на обычной странице входа.",
       });
@@ -100,7 +117,7 @@ authRouter.post("/admin/login", async (req, res, next) => {
     }
 
     const teacher = publicTeacher(user);
-    const token = attachSession(res, teacher);
+    const token = await attachSession(res, teacher);
     res.json({ token, teacher });
   } catch (error) {
     next(error);
@@ -124,8 +141,14 @@ authRouter.post("/register", async (req, res, next) => {
       res.status(400).json({ error: "Введите корректный email" });
       return;
     }
-    if (password.length < 6) {
-      res.status(400).json({ error: "Пароль должен содержать минимум 6 символов" });
+    const problem = passwordProblem(password, email);
+    if (problem) {
+      res.status(400).json({ error: problem });
+      return;
+    }
+    const wait = registrations.take(req.ip ?? "unknown");
+    if (wait) {
+      tooManyAttempts(res, wait);
       return;
     }
 
@@ -141,7 +164,7 @@ authRouter.post("/register", async (req, res, next) => {
     }
 
     await db.insert(teachers).values({
-      id: `teacher-${Date.now()}`,
+      id: `teacher-${randomUUID()}`,
       email,
       name,
       school,
@@ -186,7 +209,42 @@ authRouter.get("/me", requireAuth, async (req: AuthedRequest, res, next) => {
   }
 });
 
-authRouter.post("/logout", (_req, res) => {
-  clearSession(res);
-  res.json({ ok: true });
+authRouter.post("/password", requireAuth, async (req: AuthedRequest, res, next) => {
+  try {
+    const teacher = req.teacher!;
+    const currentPassword = String(req.body?.currentPassword ?? "");
+    const newPassword = String(req.body?.newPassword ?? "");
+    const problem = passwordProblem(newPassword, teacher.email);
+    if (problem) {
+      res.status(400).json({ error: problem });
+      return;
+    }
+    const wait = accountAttempts.take(teacher.email);
+    if (wait) {
+      tooManyAttempts(res, wait);
+      return;
+    }
+    const [user] = await db.select().from(teachers).where(eq(teachers.id, teacher.id)).limit(1);
+    // 400, not 401: the session is valid and the page must not sign the user out.
+    if (!(await passwordMatches(currentPassword, user?.passwordHash))) {
+      res.status(400).json({ error: "Текущий пароль указан неверно" });
+      return;
+    }
+    accountAttempts.clear(teacher.email);
+    if (currentPassword === newPassword) {
+      res.status(400).json({ error: "Новый пароль должен отличаться от текущего" });
+      return;
+    }
+    await setPassword(teacher.id, newPassword, false);
+    const updated = { ...teacher, mustChangePassword: false };
+    const token = await attachSession(res, updated);
+    res.json({ token, teacher: updated });
+  } catch (error) {
+    next(error);
+  }
+});
+
+authRouter.post("/logout", async (req, res, next) => {
+  try { await revokeSession(req); clearSession(res); res.json({ ok: true }); }
+  catch (error) { next(error); }
 });

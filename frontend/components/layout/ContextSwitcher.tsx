@@ -25,33 +25,25 @@ function Picker({
   return (
     <label
       className={cn(
-        "group relative flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white/90 py-1.5 pl-2.5 pr-8 transition-all hover:border-brand-300 hover:shadow-[0_6px_18px_-10px_rgb(79_70_229/0.5)] focus-within:border-brand-500 focus-within:ring-4 focus-within:ring-brand-500/12",
+        "group relative flex min-w-0 cursor-pointer items-center min-h-11 gap-2 rounded-[10px] border border-slate-200 bg-white py-2 pl-3 pr-9 transition-all hover:border-brand-300 focus-within:border-brand-500 focus-within:ring-2 focus-within:ring-brand-500/10",
         className
       )}
     >
-      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-brand-500 to-accent-600 text-white">
-        {icon}
-      </span>
-
-      <span className="min-w-0">
-        <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-          {label}
-        </span>
-        <span className="block truncate text-[13px] font-semibold text-slate-800">
-          {options.find((option) => option.id === value)?.name ?? "—"}
-        </span>
+      <span className="shrink-0 text-slate-500 max-sm:hidden">{icon}</span>
+      <span className="truncate text-[15px] font-medium text-slate-800">
+        {options.find((option) => option.id === value)?.name ?? "—"}
       </span>
 
       <ChevronDown
         size={15}
-        className="pointer-events-none absolute right-3 text-slate-400 transition-colors group-hover:text-brand-500"
+        className="pointer-events-none absolute right-3 text-slate-500 transition-colors group-hover:text-brand-500"
       />
 
       <select
         value={value}
         onChange={(event) => onChange(event.target.value)}
         aria-label={label}
-        className="absolute inset-0 cursor-pointer opacity-0"
+        className="absolute inset-0 w-full cursor-pointer opacity-0"
       >
         {options.map((option) => (
           <option key={option.id} value={option.id}>
@@ -74,23 +66,21 @@ export function ContextSwitcher() {
   if (classes.length === 0) return null;
 
   return (
-    <div className="flex flex-wrap items-center gap-2.5">
+    <div className="grid auto-cols-fr grid-flow-col gap-2.5 sm:flex sm:flex-wrap sm:items-center">
       <Picker
         label="Класс"
         value={activeClassId}
-        icon={<Users size={14} />}
+        icon={<Users size={17} />}
         options={classes}
         onChange={setActiveClass}
-        className="min-w-[148px]"
       />
       {subjects.length > 0 && (
         <Picker
           label="Предмет"
           value={activeSubjectId}
-          icon={<BookOpen size={14} />}
+          icon={<BookOpen size={17} />}
           options={subjects}
           onChange={setActiveSubject}
-          className="min-w-[140px]"
         />
       )}
     </div>

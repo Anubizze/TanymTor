@@ -8,6 +8,7 @@ export interface Teacher {
   school?: string | null;
   role: UserRole;
   status: AccountStatus;
+  mustChangePassword?: boolean;
 }
 
 export interface RegisterData {

@@ -3,7 +3,6 @@
 import { useState } from "react";
 import Link from "next/link";
 import {
-  GraduationCap,
   Eye,
   EyeOff,
   Loader2,
@@ -56,17 +55,12 @@ export function RegisterForm() {
   return (
     <div>
       <LocalDataNotice />
-      <div className="mb-8 lg:hidden">
-        <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-500 to-accent-600 text-white shadow-lg shadow-brand-500/40">
-          <GraduationCap size={24} />
-        </div>
-      </div>
 
-      <div className="mb-7">
-        <h1 className="text-[28px] font-bold tracking-tight text-slate-900">
+      <div className="mb-6 lg:mb-7">
+        <h1 className="text-[26px] font-semibold leading-tight lg:text-[32px] text-slate-900">
           Создать аккаунт
         </h1>
-        <p className="mt-2 text-sm text-slate-500">
+        <p className="mt-2 text-[15px] leading-relaxed text-slate-500">
           {LOCAL_DATA_MODE
             ? "Создайте демо-аккаунт. Одобрить его можно в демо-админке в этом же браузере."
             : "Заявку смотрит администратор. После одобрения можно войти как учитель."}
@@ -86,7 +80,7 @@ export function RegisterForm() {
           </Link>
         </div>
       ) : (
-      <div className="rounded-2xl border border-slate-200/70 bg-white p-7 shadow-[0_1px_2px_0_rgb(15_23_42/0.04),0_14px_34px_-16px_rgb(15_23_42/0.18)]">
+      <div className="lg:rounded-2xl lg:border lg:border-slate-200 lg:bg-white lg:p-7">
         <form onSubmit={handleSubmit} className="space-y-4">
           <Input
             label="ФИО"
@@ -123,7 +117,7 @@ export function RegisterForm() {
             <Input
               label="Пароль"
               type={showPassword ? "text" : "password"}
-              placeholder="Минимум 6 символов"
+              placeholder="Минимум 10 символов"
               icon={<Lock size={16} />}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -133,7 +127,7 @@ export function RegisterForm() {
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
-              className="absolute right-3.5 top-[35px] text-slate-400 transition-colors hover:text-slate-600"
+              className="absolute right-0.5 top-[26px] flex h-11 w-11 items-center justify-center text-slate-500 transition-colors hover:text-slate-600"
               tabIndex={-1}
               aria-label={showPassword ? "Скрыть пароль" : "Показать пароль"}
             >
@@ -173,7 +167,7 @@ export function RegisterForm() {
       </div>
       )}
 
-      <p className="mt-6 text-center text-sm text-slate-500">
+      <p className="mt-6 text-center text-[15px] text-slate-500">
         Уже есть аккаунт?{" "}
         <Link
           href="/login"

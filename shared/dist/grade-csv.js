@@ -1,96 +1,88 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.parseGradeCsvReport = parseGradeCsvReport;
 exports.parseGradeCsv = parseGradeCsv;
-const NAME_HEADERS = ["ученик", "фио", "имя", "name", "student", "учащийся"];
-const SUBJECT_HEADERS = ["предмет", "subject", "дисциплина"];
-const DATE_HEADERS = ["дата", "date", "день"];
-const VALUE_HEADERS = ["оценка", "балл", "grade", "value", "отметка"];
-function detectDelimiter(line) {
-    const commas = (line.match(/,/g) ?? []).length;
-    const semis = (line.match(/;/g) ?? []).length;
-    return semis > commas ? ";" : ",";
-}
-function splitLine(line, delimiter) {
-    const cells = [];
-    let current = "";
+function cells(line, delimiter) {
+    const result = [];
+    let value = "";
     let quoted = false;
     for (let i = 0; i < line.length; i++) {
-        const char = line[i];
-        if (char === '"') {
-            quoted = !quoted;
-            continue;
+        if (line[i] === '\"') {
+            if (quoted && line[i + 1] === '\"') {
+                value += '\"';
+                i++;
+            }
+            else
+                quoted = !quoted;
         }
-        if (char === delimiter && !quoted) {
-            cells.push(current.trim());
-            current = "";
-            continue;
+        else if (line[i] === delimiter && !quoted) {
+            result.push(value.trim());
+            value = "";
         }
-        current += char;
+        else
+            value += line[i];
     }
-    cells.push(current.trim());
-    return cells;
+    if (quoted)
+        throw new Error("Незакрытые кавычки");
+    return [...result, value.trim()];
 }
-function normalizeHeader(value) {
-    return value.toLowerCase().replace(/\s+/g, "");
+function number(value) {
+    return /^\d+(?:[.,]\d+)?$/.test(value) ? Number(value.replace(",", ".")) : NaN;
 }
-function parseDate(raw) {
-    const value = raw.trim();
-    if (/^\d{4}-\d{2}-\d{2}$/.test(value))
-        return value;
-    const dotted = value.match(/^(\d{1,2})[.](\d{1,2})[.](\d{4})$/);
-    if (dotted) {
-        const day = dotted[1].padStart(2, "0");
-        const month = dotted[2].padStart(2, "0");
-        return `${dotted[3]}-${month}-${day}`;
-    }
-    const slash = value.match(/^(\d{1,2})[\/](\d{1,2})[\/](\d{4})$/);
-    if (slash) {
-        const day = slash[1].padStart(2, "0");
-        const month = slash[2].padStart(2, "0");
-        return `${slash[3]}-${month}-${day}`;
-    }
-    return null;
-}
-function parseValue(raw) {
-    const normalized = raw.replace(",", ".").replace(/[^\d.-]/g, "");
-    const value = Number(normalized);
-    if (!Number.isFinite(value))
-        return null;
-    if (value < 0 || value > 10)
-        return null;
-    return value;
-}
-function indexOfHeader(headers, aliases) {
-    return headers.findIndex((header) => aliases.some((alias) => header.includes(alias)));
-}
-/** CSV/TSV из журнала: ученик, предмет, дата, оценка. */
-function parseGradeCsv(text) {
-    const lines = text
-        .replace(/^\uFEFF/, "")
-        .split(/\r?\n/)
-        .map((line) => line.trim())
-        .filter(Boolean);
-    if (lines.length < 2)
-        return [];
-    const delimiter = detectDelimiter(lines[0]);
-    const headers = splitLine(lines[0], delimiter).map(normalizeHeader);
-    const nameIndex = indexOfHeader(headers, NAME_HEADERS);
-    const subjectIndex = indexOfHeader(headers, SUBJECT_HEADERS);
-    const dateIndex = indexOfHeader(headers, DATE_HEADERS);
-    const valueIndex = indexOfHeader(headers, VALUE_HEADERS);
-    if (nameIndex < 0 || subjectIndex < 0 || dateIndex < 0 || valueIndex < 0) {
+function parseGradeCsvReport(text) {
+    const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
+    const delimiter = [";", "\t", ","].sort((a, b) => cells(lines[0], b).length - cells(lines[0], a).length)[0];
+    const headers = cells(lines[0], delimiter).map(v => v.toLowerCase().replace(/[\s_]+/g, ""));
+    const index = (...aliases) => headers.findIndex(v => aliases.includes(v));
+    const ni = index("ученик", "фио", "имя", "name", "student", "учащийся");
+    const si = index("предмет", "subject", "дисциплина");
+    const di = index("дата", "date", "день");
+    const vi = index("оценка", "балл", "grade", "value", "отметка");
+    const ti = index("тип", "type", "assessmenttype", "типоценивания");
+    const mi = index("максимум", "max", "maxvalue", "максимальныйбалл");
+    const ei = index("id", "externalid", "идентификатор");
+    if ([ni, si, di, vi].some(v => v < 0))
         throw new Error("В первой строке нужны колонки: ученик, предмет, дата, оценка");
-    }
     const rows = [];
-    for (const line of lines.slice(1)) {
-        const cells = splitLine(line, delimiter);
-        const name = cells[nameIndex] ?? "";
-        const subject = cells[subjectIndex] ?? "";
-        const date = parseDate(cells[dateIndex] ?? "");
-        const value = parseValue(cells[valueIndex] ?? "");
-        if (!name || !subject || !date || value === null)
+    const errors = [];
+    const seen = new Set();
+    for (let i = 1; i < lines.length; i++) {
+        if (!lines[i].trim())
             continue;
-        rows.push({ name, subject, date, value });
+        try {
+            const c = cells(lines[i], delimiter);
+            if (c.length !== headers.length)
+                throw new Error("Число ячеек не совпадает с заголовком");
+            const name = c[ni], subject = c[si];
+            let date = c[di];
+            const match = date.match(/^(\d{1,2})[./](\d{1,2})[./](\d{4})$/);
+            if (match)
+                date = `${match[3]}-${match[2].padStart(2, "0")}-${match[1].padStart(2, "0")}`;
+            const parsed = new Date(`${date}T00:00:00Z`);
+            if (!name || !subject)
+                throw new Error("Не заполнен ученик или предмет");
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date)
+                throw new Error("Некорректная дата");
+            const type = ti < 0 ? "FO" : c[ti].toUpperCase();
+            const assessmentType = { "ФО": "FO", "СОР": "SOR", "СОЧ": "SOCH", "УРОК": "LESSON", FO: "FO", SOR: "SOR", SOCH: "SOCH", LESSON: "LESSON" }[type];
+            if (!assessmentType)
+                throw new Error("Тип должен быть ФО, СОР, СОЧ или УРОК");
+            const rawValue = number(c[vi]);
+            const maxValue = mi < 0 ? 10 : number(c[mi]);
+            if (!Number.isFinite(rawValue) || !Number.isFinite(maxValue) || maxValue <= 0 || rawValue > maxValue)
+                throw new Error("Нужен числовой балл от 0 до максимума; пропуск не считается нулём");
+            const externalId = ei < 0 ? undefined : c[ei] || undefined;
+            const key = JSON.stringify(externalId ? ["id", externalId] : [name.toLowerCase(), subject.toLowerCase(), date, assessmentType]);
+            if (seen.has(key))
+                throw new Error("Повтор оценки. Для нескольких оцениваний за день укажите разные id");
+            seen.add(key);
+            rows.push({ name, subject, date, value: rawValue / maxValue * 10, rawValue, maxValue, assessmentType, externalId });
+        }
+        catch (error) {
+            errors.push({ row: i + 1, message: error.message });
+        }
     }
-    return rows;
+    return { rows, errors };
 }
+/** Compatibility helper; use the report API for transactional imports. */
+function parseGradeCsv(text) { return parseGradeCsvReport(text).rows; }

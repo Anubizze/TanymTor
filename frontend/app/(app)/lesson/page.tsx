@@ -12,7 +12,6 @@ import { EmptyRoster } from "@/components/roster/EmptyRoster";
 
 export default function LessonPage() {
   const classGroup = useAppStore((s) => s.getClassGroup());
-  const subject = useAppStore((s) => s.getSubject());
   const seating = useSeating();
   const activeLesson = useAppStore((s) => s.getActiveLesson());
   const completeLesson = useAppStore((s) => s.completeLesson);
@@ -43,28 +42,29 @@ export default function LessonPage() {
   return (
     <div>
       <Header
-        title="Матрица урока"
+        title={activeLesson ? activeLesson.title : "Текущий урок"}
         subtitle={
           activeLesson
-            ? `${subject.name} · ${activeLesson.title} — отмечайте «+» (справился) и «−» (не справился)`
-            : `${classGroup.name} · ${subject.name} — начните новый урок для отметок`
+            ? "Отметьте, кто справился. Повторное нажатие снимает отметку."
+            : "Начните урок, чтобы отмечать результаты учеников."
         }
         actions={
-          <div className="flex gap-2">
+          <div className="grid auto-cols-fr grid-flow-col gap-2.5 sm:flex sm:flex-wrap">
             {activeLesson && (
-              <Button variant="success" onClick={handleComplete}>
+              <Button className="max-sm:px-2" onClick={handleComplete}>
                 <CheckCircle size={16} />
                 Завершить урок
               </Button>
             )}
             <Button
-              variant="secondary"
+              className="max-sm:px-2"
+              variant={activeLesson ? "secondary" : "primary"}
               onClick={() => setShowNewLesson(!showNewLesson)}
             >
               <Plus size={16} />
               Новый урок
             </Button>
-            <Button variant="ghost" size="sm" onClick={resetData} title="Обновить с сервера">
+            <Button variant="ghost" className="max-sm:hidden" onClick={resetData} title="Обновить данные" aria-label="Обновить данные">
               <RotateCcw size={16} />
             </Button>
           </div>
@@ -75,7 +75,7 @@ export default function LessonPage() {
         <div className="mb-6">
           <EmptyRoster
             title="Некого отмечать"
-            text="Сначала класс и ученики. Потом матрица плюсов и минусов имеет смысл."
+            text="Добавьте в класс учеников, и здесь появится таблица для отметок."
           />
         </div>
       )}
@@ -95,63 +95,29 @@ export default function LessonPage() {
 
       {showNewLesson && (
         <Card className="mb-6">
-          <div className="flex items-end gap-4">
-            <div className="flex-1">
-              <label className="mb-1.5 block text-sm font-medium text-slate-700">
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="min-w-0 flex-1 basis-60">
+              <label htmlFor="lesson-title" className="mb-1.5 block text-sm font-medium text-slate-700">
                 Название урока
               </label>
               <input
+                id="lesson-title"
                 type="text"
                 value={newTitle}
                 onChange={(e) => setNewTitle(e.target.value)}
                 placeholder="Например: Квадратные уравнения"
-                className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                className="w-full rounded-xl border border-slate-200 min-h-11 px-4 text-[15px] focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20"
                 onKeyDown={(e) => e.key === "Enter" && void handleStartNew()}
               />
             </div>
-            <Button onClick={() => void handleStartNew()} disabled={!newTitle.trim()}>
+            <Button className="max-sm:w-full" onClick={() => void handleStartNew()} disabled={!newTitle.trim()}>
               Начать
             </Button>
           </div>
         </Card>
       )}
 
-      <LessonMatrix students={studentsInSeatOrder(classGroup.students, seating)} />
-
-      <div className="mt-6 grid gap-4 sm:grid-cols-3">
-        <Card className="!p-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500 text-sm font-bold text-white">
-              +
-            </div>
-            <div>
-              <p className="text-sm font-medium text-slate-900">Справился</p>
-              <p className="text-xs text-slate-400">Ученик выполнил этап</p>
-            </div>
-          </div>
-        </Card>
-        <Card className="!p-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-red-500 text-sm font-bold text-white">
-              −
-            </div>
-            <div>
-              <p className="text-sm font-medium text-slate-900">Не справился</p>
-              <p className="text-xs text-slate-400">Ученик не выполнил этап</p>
-            </div>
-          </div>
-        </Card>
-        <Card className="!p-4">
-          <div>
-            <p className="text-sm font-medium text-slate-900">
-              Повторный клик снимает отметку
-            </p>
-            <p className="text-xs text-slate-400">
-              Результаты обновляются автоматически
-            </p>
-          </div>
-        </Card>
-      </div>
+      <LessonMatrix students={studentsInSeatOrder(classGroup.students, seating)} onComplete={handleComplete} />
     </div>
   );
 }

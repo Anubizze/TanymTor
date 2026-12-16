@@ -1,5 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.schoolDate = schoolDate;
 exports.isoWeekStart = isoWeekStart;
 exports.addDays = addDays;
 exports.addWeeks = addWeeks;
@@ -8,8 +9,12 @@ exports.buildClassSeries = buildClassSeries;
 exports.buildClassSeriesBySubject = buildClassSeriesBySubject;
 exports.pointAt = pointAt;
 const stats_1 = require("./stats");
+/** School calendar in Kazakhstan (UTC+5), independent of the server timezone. */
+function schoolDate(now = new Date()) {
+    return new Date(now.getTime() + 5 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
 function isoWeekStart(dateISO) {
-    const date = new Date(dateISO);
+    const date = new Date(dateISO.includes("T") ? `${schoolDate(new Date(dateISO))}T00:00:00.000Z` : dateISO);
     const utc = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
     const weekday = utc.getUTCDay() || 7;
     utc.setUTCDate(utc.getUTCDate() - (weekday - 1));

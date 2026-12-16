@@ -10,9 +10,9 @@ interface ProgressBarProps {
 }
 
 function fillFor(value: number) {
-  if (value >= 80) return "bg-gradient-to-r from-emerald-400 to-teal-500";
-  if (value >= 60) return "bg-gradient-to-r from-amber-400 to-orange-500";
-  return "bg-gradient-to-r from-rose-400 to-red-500";
+  if (value >= 80) return "bg-brand-500";
+  if (value >= 60) return "bg-amber-400";
+  return "bg-rose-400";
 }
 
 export function ProgressBar({
@@ -27,8 +27,8 @@ export function ProgressBar({
     <div className={cn("flex items-center gap-2.5", className)}>
       <div
         className={cn(
-          "relative flex-1 overflow-hidden rounded-full bg-slate-100 ring-1 ring-inset ring-slate-200/70",
-          size === "sm" ? "h-1.5" : "h-2.5"
+          "relative flex-1 overflow-hidden rounded-full bg-slate-100",
+          size === "sm" ? "h-1.5" : "h-2"
         )}
       >
         <div
@@ -61,11 +61,11 @@ export function TrendIndicator({
 }: TrendIndicatorProps) {
   const iconSize = size === "sm" ? 13 : 15;
   const base =
-    "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ring-1 ring-inset";
+    "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[13px] font-medium tabular-nums";
 
   if (trend === "up") {
     return (
-      <span className={cn(base, "bg-emerald-50 text-emerald-700 ring-emerald-200")}>
+      <span className={cn(base, "bg-emerald-50 text-emerald-700")}>
         <TrendingUp size={iconSize} />
         {change !== undefined && <span>+{change}%</span>}
       </span>
@@ -74,17 +74,17 @@ export function TrendIndicator({
 
   if (trend === "down") {
     return (
-      <span className={cn(base, "bg-rose-50 text-rose-700 ring-rose-200")}>
+      <span className={cn(base, "bg-rose-50 text-rose-700")}>
         <TrendingDown size={iconSize} />
-        {change !== undefined && <span>{change}%</span>}
+        {change !== undefined && <span>−{Math.abs(change)}%</span>}
       </span>
     );
   }
 
   return (
-    <span className={cn(base, "bg-slate-100 text-slate-500 ring-slate-200")}>
+    <span className={cn(base, "bg-slate-100 text-slate-500")}>
       <Minus size={iconSize} />
-      {change !== undefined && <span>0%</span>}
+      {change !== undefined && <span>{change > 0 ? "+" : change < 0 ? "−" : ""}{Math.abs(change)}%</span>}
     </span>
   );
 }

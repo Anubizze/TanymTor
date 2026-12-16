@@ -13,12 +13,19 @@ if (!connectionString) {
 
 export const pool = new Pool({
   connectionString,
+  application_name: "tanymtor",
+  ...(process.env.DATABASE_SCHEMA && /^[a-z][a-z0-9_]+$/.test(process.env.DATABASE_SCHEMA)
+    ? { options: `-c search_path=${process.env.DATABASE_SCHEMA}` } : {}),
   max: 2,
   idleTimeoutMillis: 10_000,
   connectionTimeoutMillis: 8_000,
 });
 
 export const db = drizzle(pool, { schema });
+
+pool.on("error", (error) => {
+  console.error("PostgreSQL idle connection error:", (error as { code?: string }).code ?? error.message);
+});
 
 export async function ensureSchema(): Promise<void> {
   await pool.query(`
@@ -39,6 +46,9 @@ export async function ensureSchema(): Promise<void> {
       ADD COLUMN IF NOT EXISTS approved_at timestamptz;
     ALTER TABLE teachers
       ADD COLUMN IF NOT EXISTS approved_by text;
+
+    ALTER TABLE teachers
+      ADD COLUMN IF NOT EXISTS must_change_password boolean NOT NULL DEFAULT false;
 
     CREATE TABLE IF NOT EXISTS classes (
       id   text PRIMARY KEY,
@@ -77,6 +87,12 @@ export async function ensureSchema(): Promise<void> {
     CREATE INDEX IF NOT EXISTS grades_student_subject_idx
       ON grades (student_id, subject_id, date);
 
+    ALTER TABLE grades ADD COLUMN IF NOT EXISTS assessment_type text NOT NULL DEFAULT 'FO';
+    ALTER TABLE grades ADD COLUMN IF NOT EXISTS raw_value real;
+    ALTER TABLE grades ADD COLUMN IF NOT EXISTS max_value real;
+    ALTER TABLE grades ADD COLUMN IF NOT EXISTS source text NOT NULL DEFAULT 'manual';
+    UPDATE grades SET assessment_type = 'LESSON', source = 'lesson' WHERE id LIKE 'lesson-%' AND assessment_type = 'FO';
+
     CREATE TABLE IF NOT EXISTS lessons (
       id         text PRIMARY KEY,
       class_id   text NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
@@ -113,5 +129,40 @@ export async function ensureSchema(): Promise<void> {
       review_after_weeks integer NOT NULL,
       status             text NOT NULL
     );
+    ALTER TABLE interventions ADD COLUMN IF NOT EXISTS closed_at timestamptz;
+    ALTER TABLE interventions ADD COLUMN IF NOT EXISTS completion_note text;
+    ALTER TABLE interventions ADD COLUMN IF NOT EXISTS final_review jsonb;
+    ALTER TABLE interventions ADD COLUMN IF NOT EXISTS assessment_type text NOT NULL DEFAULT 'FO';
+
+    CREATE TABLE IF NOT EXISTS sessions (
+      id text PRIMARY KEY, teacher_id text NOT NULL REFERENCES teachers(id) ON DELETE CASCADE,
+      expires_at timestamptz NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS import_batches (
+      id text PRIMARY KEY, teacher_id text NOT NULL REFERENCES teachers(id) ON DELETE CASCADE,
+      class_id text NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+      row_count integer NOT NULL, created_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE TABLE IF NOT EXISTS weekly_reports (
+      teacher_id text NOT NULL REFERENCES teachers(id) ON DELETE CASCADE,
+      assessment_type text NOT NULL, week_start date NOT NULL, payload jsonb NOT NULL,
+      generated_at timestamptz NOT NULL DEFAULT now(),
+      PRIMARY KEY (teacher_id, assessment_type, week_start)
+    );
+    CREATE TABLE IF NOT EXISTS school_settings (
+      key text PRIMARY KEY, value jsonb NOT NULL,
+      updated_by text, updated_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE TABLE IF NOT EXISTS student_consents (
+      id bigserial PRIMARY KEY, student_id text NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+      status text NOT NULL CHECK (status IN ('granted','withdrawn')), signed_at date NOT NULL,
+      document text, recorded_by text NOT NULL, recorded_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS student_consents_student_idx ON student_consents (student_id, id DESC);
+    CREATE TABLE IF NOT EXISTS access_log (
+      id bigserial PRIMARY KEY, at timestamptz NOT NULL DEFAULT now(),
+      actor_id text, action text NOT NULL, target_id text, status integer NOT NULL, ip text
+    );
+    CREATE INDEX IF NOT EXISTS access_log_at_idx ON access_log (at DESC);
   `);
 }

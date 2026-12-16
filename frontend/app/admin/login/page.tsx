@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { ADMIN_CREDENTIALS, useAuthStore } from "@/store/useAuthStore";
 import { LocalDataNotice } from "@/components/data/LocalDataNotice";
+import { SHOW_DEMO_LOGIN } from "@/lib/data-mode";
 
 export default function AdminLoginPage() {
   const router = useRouter();
@@ -43,25 +44,15 @@ export default function AdminLoginPage() {
   return (
     <div className="auth-backdrop flex min-h-screen items-center justify-center px-6 py-12">
       <div className="w-full max-w-md">
-        <div className="mb-6 flex items-center gap-3">
-          <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-400 to-accent-500 text-white shadow-lg shadow-brand-500/40">
-            <Shield size={20} />
-          </span>
-          <div>
-            <p className="text-lg font-bold text-white">Админка</p>
-            <p className="text-[11px] uppercase tracking-wider text-slate-400">
-              Одобрение учителей
-            </p>
-          </div>
-        </div>
+        <p className="mb-6 flex items-center gap-2.5 text-[22px] font-semibold tracking-tight text-white"><Shield size={26} className="text-brand-300" />TanymTor</p>
 
-        <div className="rounded-2xl border border-white/10 bg-white p-7 shadow-2xl">
+        <div className="rounded-2xl bg-white p-6 sm:p-7">
           <LocalDataNotice />
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+          <h1 className="text-[26px] font-semibold text-slate-900">
             Вход администратора
           </h1>
-          <p className="mt-2 text-sm text-slate-500">
-            Новые учителя не попадают в журнал, пока вы не одобрите заявку.
+          <p className="mt-2 text-[15px] text-slate-500">
+            Здесь одобряют заявки новых учителей.
           </p>
 
           <form onSubmit={handleSubmit} className="mt-6 space-y-4">
@@ -89,7 +80,7 @@ export default function AdminLoginPage() {
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3.5 top-[35px] text-slate-400 hover:text-slate-600"
+                className="absolute right-3.5 top-[37px] text-slate-500 hover:text-slate-600"
                 tabIndex={-1}
                 aria-label={showPassword ? "Скрыть пароль" : "Показать пароль"}
               >
@@ -116,21 +107,21 @@ export default function AdminLoginPage() {
             </Button>
           </form>
 
-          <button
+          {SHOW_DEMO_LOGIN && <button
             type="button"
             onClick={() => {
               setEmail(ADMIN_CREDENTIALS.email);
               setPassword(ADMIN_CREDENTIALS.password);
               setError("");
             }}
-            className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-brand-200 bg-brand-50/60 px-4 py-2.5 text-[13px] font-medium text-brand-700"
+            className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-[10px] px-4 text-[15px] hover:bg-brand-50 font-medium text-brand-700"
           >
             <Wand2 size={15} />
             Заполнить админ-аккаунт
-          </button>
+          </button>}
         </div>
 
-        <p className="mt-6 text-center text-sm text-slate-400">
+        <p className="mt-6 text-center text-[15px] text-brand-200">
           Учитель?{" "}
           <Link href="/login" className="font-semibold text-white hover:text-brand-200">
             Обычный вход

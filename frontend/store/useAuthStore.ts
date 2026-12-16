@@ -21,6 +21,7 @@ interface AuthState {
   login: (email: string, password: string) => Promise<AuthResult>;
   adminLogin: (email: string, password: string) => Promise<AuthResult>;
   register: (data: RegisterData) => Promise<AuthResult>;
+  changePassword: (currentPassword: string, newPassword: string) => Promise<AuthResult>;
   logout: () => void;
 }
 
@@ -69,7 +70,7 @@ export const useAuthStore = create<AuthState>()(
             return { success: false, error: "Введите корректный email" };
           }
 
-          const passwordError = validatePassword(data.password);
+          const passwordError = validatePassword(data.password, email);
           if (passwordError) return { success: false, error: passwordError };
 
           try {
@@ -91,6 +92,22 @@ export const useAuthStore = create<AuthState>()(
                   ? error.message
                   : "Не удалось зарегистрироваться",
             };
+          }
+        },
+
+        changePassword: async (currentPassword, newPassword) => {
+          const problem = validatePassword(newPassword, get().currentUser?.email);
+          if (problem) return { success: false, error: problem };
+          try {
+            const data = await api<{ token: string; teacher: Teacher }>("/api/auth/password", {
+              method: "POST",
+              body: JSON.stringify({ currentPassword, newPassword }),
+            });
+            setApiToken(data.token);
+            set({ token: data.token, currentUser: data.teacher });
+            return { success: true };
+          } catch (error) {
+            return { success: false, error: error instanceof Error ? error.message : "Не удалось сменить пароль" };
           }
         },
 

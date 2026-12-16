@@ -2,13 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import {
-  AlertTriangle,
-  CheckCircle2,
-  Loader2,
-  Shield,
-  Zap,
-} from "lucide-react";
+import { Loader2, RefreshCw } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import {
   ACTION_PRESETS,
@@ -22,13 +16,13 @@ import {
 } from "@/lib/signal-types";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
-import { Card, CardHeader, CardTitle, SectionIcon } from "@/components/ui/Card";
+import { Card, CardHeader, CardTitle } from "@/components/ui/Card";
+import { formatScore, plural } from "@/lib/utils";
 import { useAppStore } from "@/store/useAppStore";
-
-function formatScore(value: number | null | undefined): string {
-  if (value === null || value === undefined) return "—";
-  return Number.isInteger(value) ? String(value) : value.toFixed(1);
-}
+import { WeeklyOverview, formatDate } from "./WeeklyOverview";
+import { DecisionClosure } from "./DecisionClosure";
+import { AnalysisStatus } from "./AnalysisStatus";
+import type { AssessmentType } from "../../../shared/src";
 
 function levelVariant(level: Signal["level"]): "warning" | "danger" | "info" {
   if (level === "intervene") return "danger";
@@ -49,6 +43,8 @@ function outcomeVariant(
 export function SignalsBoard() {
   const classGroup = useAppStore((s) => s.getClassGroup());
   const subjects = useAppStore((s) => s.subjects);
+  const selectedSubject = useAppStore((s) => s.getSubject());
+  const [assessmentType, setAssessmentType] = useState<AssessmentType>("FO");
   const [payload, setPayload] = useState<SignalsPayload | null>(null);
   const [items, setItems] = useState<InterventionItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -57,6 +53,7 @@ export function SignalsBoard() {
   const [cause, setCause] = useState(CAUSE_PRESETS[0]);
   const [action, setAction] = useState(ACTION_PRESETS[0]);
   const [saving, setSaving] = useState(false);
+  const [reviewAfterWeeks, setReviewAfterWeeks] = useState(3);
 
   const subjectName = useCallback(
     (id: string) => subjects.find((subject) => subject.id === id)?.name ?? id,
@@ -67,8 +64,8 @@ export function SignalsBoard() {
     setError(null);
     try {
       const [signals, interventions] = await Promise.all([
-        api<SignalsPayload>("/api/signals"),
-        api<{ interventions: InterventionItem[] }>("/api/interventions"),
+        api<SignalsPayload>(`/api/signals?assessmentType=${assessmentType}`),
+        api<{ interventions: InterventionItem[] }>(`/api/interventions?assessmentType=${assessmentType}`),
       ]);
       setPayload(signals);
       setItems(interventions.interventions);
@@ -77,7 +74,7 @@ export function SignalsBoard() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [assessmentType]);
 
   useEffect(() => {
     void load();
@@ -90,20 +87,19 @@ export function SignalsBoard() {
 
   const classResults = useMemo(() => {
     const results = payload?.results ?? [];
-    if (classIds.size === 0) return results;
-    return results.filter((result) => classIds.has(result.studentId));
-  }, [payload, classIds]);
+    return results.filter((result) => classIds.has(result.studentId) && result.subjectId === selectedSubject.id);
+  }, [payload, classIds, selectedSubject.id]);
 
   const signals = classResults.filter(
     (result): result is SignalResult & { status: "signal"; signal: Signal } =>
       result.status === "signal" && Boolean(result.signal)
   );
   const taken = new Set(items.map((item) => item.intervention.signalId));
-  const openSignals = signals.filter((item) => !taken.has(item.signal.id));
+  const classItems = items.filter((item) => classIds.has(item.intervention.studentId) && item.intervention.subjectId === selectedSubject.id);
+  const activeItems = classItems.filter((item) => item.intervention.status === "active" || item.intervention.status === "under_review");
+  const openSignals = signals.filter((item) => !taken.has(item.signal.id) && !activeItems.some(({ intervention }) => intervention.studentId === item.studentId && intervention.subjectId === item.subjectId));
   const closedCount = classResults.filter((item) => item.status === "stable").length;
-  const inReview = items.filter(
-    (item) => item.intervention.status === "active" && !item.review
-  ).length;
+  const inReview = activeItems.length;
   const otherOpen = (payload?.results ?? []).filter(
     (result): result is SignalResult & { status: "signal"; signal: Signal } => {
       if (result.status !== "signal" || !result.signal) return false;
@@ -119,8 +115,10 @@ export function SignalsBoard() {
         method: "POST",
         body: JSON.stringify({
           signalId,
+          assessmentType,
           presumedCause: cause.trim(),
           action: action.trim(),
+          reviewAfterWeeks,
         }),
       });
       setOpenSignalId(null);
@@ -136,6 +134,17 @@ export function SignalsBoard() {
     }
   };
 
+  const closeDecision = async (id: string, status: "completed" | "cancelled", completionNote: string) => {
+    setSaving(true);
+    setError(null);
+    try {
+      await api(`/api/interventions/${id}`, { method: "PATCH", body: JSON.stringify({ status, completionNote }) });
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Не удалось сохранить итог");
+    } finally { setSaving(false); }
+  };
+
   if (loading) {
     return (
       <div className="flex justify-center py-16">
@@ -146,70 +155,37 @@ export function SignalsBoard() {
 
   return (
     <div className="space-y-6">
-      <Card variant="dark" className="overflow-hidden">
-        <div className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-rose-500/25 blur-3xl" />
-        <div className="relative flex flex-wrap items-end justify-between gap-6">
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-rose-300">
-              Не диагноз · сигнал к решению
-            </p>
-            <h2 className="mt-2 text-2xl font-semibold text-white">
-              {openSignals.length > 0
-                ? `${openSignals.length} ${openSignals.length === 1 ? "сигнал ждёт" : "сигналов ждут"} учителя`
-                : "Открытых сигналов нет"}
-            </h2>
-            <p className="mt-2 max-w-xl text-sm leading-relaxed text-slate-400">
-              Система ловит падение относительно личной нормы ученика. Причину и
-              вид работы назначаете вы — и через пару недель смотрите, сдвинулось ли.
-            </p>
-          </div>
-          <div className="flex gap-3">
-            <CountChip label="Действовать" value={openSignals.filter((s) => s.signal.level === "intervene").length} />
-            <CountChip label="Стабильно" value={closedCount} />
-            <CountChip label="В работе" value={inReview} />
-          </div>
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <div>
+          <h2 className="text-[22px] font-semibold text-slate-900">
+            {openSignals.length > 0
+              ? `${openSignals.length} ${plural(openSignals.length, "сигнал ждёт", "сигнала ждут", "сигналов ждут")} решения`
+              : "Открытых сигналов нет"}
+          </h2>
+          <p className="mt-1 text-[15px] text-slate-500">В норме: {closedCount} · Решения в работе: {inReview}</p>
         </div>
-      </Card>
-
-      <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50/80 p-4">
-        <Shield size={18} className="mt-0.5 shrink-0 text-amber-600" />
-        <p className="text-sm leading-relaxed text-amber-950">
-          Падение балла — не приговор и не «диагноз». Это момент, когда учитель
-          фиксирует гипотезу и действие. Без этого сигналы так и останутся красными
-          цифрами.
-        </p>
+        <div className="flex w-full items-center gap-2.5 sm:w-auto">
+          <select id="assessment-type" aria-label="Тип оценивания" value={assessmentType} disabled={saving} onChange={event => { setLoading(true); setOpenSignalId(null); setAssessmentType(event.target.value as AssessmentType); }} className="min-h-11 min-w-0 flex-1 rounded-[10px] border border-slate-200 bg-white px-3 text-[15px] text-slate-800">
+            <option value="FO">ФО, формативное</option><option value="SOR">СОР, за раздел</option><option value="SOCH">СОЧ, за четверть</option><option value="LESSON">Результаты уроков</option>
+          </select>
+          <Button variant="secondary" disabled={saving} onClick={() => void load()}><RefreshCw size={16} />Обновить</Button>
+        </div>
       </div>
 
       {error && (
-        <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-[15px] text-rose-800">
           {error}
-        </div>
-      )}
-
-      {otherOpen.length > 0 && (
-        <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600">
-          Ещё {otherOpen.length}{" "}
-          {otherOpen.length === 1 ? "сигнал в другом классе" : "сигналов в других классах"} —
-          переключите класс в шапке, чтобы разобрать.
         </div>
       )}
 
       {openSignals.length === 0 ? (
         <Card>
-          <div className="flex flex-col items-center py-10 text-center">
-            <CheckCircle2 className="mb-3 text-emerald-500" size={28} />
-            <p className="font-semibold text-slate-800">
-              По этому классу нет необработанных сигналов
-            </p>
-            <p className="mt-1 max-w-md text-sm text-slate-500">
-              Если журнал ещё тонкий —{" "}
-              <Link href="/students" className="font-medium text-brand-600 hover:underline">
-                загрузите CSV
-              </Link>{" "}
-              или закройте несколько уроков. Сигнал появляется, когда есть норма и
-              заметное снижение.
-            </p>
-          </div>
+          <p className="text-[17px] font-semibold text-slate-900">Разбирать пока нечего</p>
+          <p className="mt-1.5 max-w-2xl text-[15px] leading-relaxed text-slate-600">
+            Если оценок мало,{" "}
+            <Link href="/students" className="font-medium text-brand-700 underline underline-offset-2">загрузите журнал из CSV</Link>.
+            Кому не хватает данных, видно в недельной таблице ниже.
+          </p>
         </Card>
       ) : (
         <div className="space-y-3">
@@ -220,62 +196,54 @@ export function SignalsBoard() {
               return order[a.signal.level] - order[b.signal.level];
             })
             .map((item) => (
-              <Card key={item.signal.id} className="!p-5">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="text-base font-semibold text-slate-900">
-                        {item.studentName}
-                      </p>
-                      <Badge variant={levelVariant(item.signal.level)} dot>
-                        {LEVEL_LABEL[item.signal.level]}
-                      </Badge>
-                      {item.signal.classWide && (
-                        <Badge variant="default">похоже на весь класс</Badge>
-                      )}
+              <Card key={item.signal.id}>
+                <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
+                  <div className="min-w-0 flex-1 basis-64">
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+                      <Link href={`/students/${item.studentId}`} className="text-lg font-semibold text-slate-900 hover:text-brand-700">{item.studentName}</Link>
+                      <Badge variant={levelVariant(item.signal.level)}>{LEVEL_LABEL[item.signal.level]}</Badge>
+                      {item.signal.classWide && <Badge>снижение у всего класса</Badge>}
                     </div>
-                    <p className="mt-1 text-sm text-slate-500">
-                      {subjectName(item.subjectId)} · норма {formatScore(item.signal.baseline)} → сейчас{" "}
-                      {formatScore(item.signal.current)}
-                    </p>
+                    <p className="mt-1 text-[15px] text-slate-500">{subjectName(item.subjectId)}</p>
                   </div>
+                  <dl className="flex gap-7 tabular-nums">
+                    <div><dt className="text-[13px] text-slate-500">Обычно</dt><dd className="text-2xl font-medium leading-tight text-slate-600">{formatScore(item.signal.baseline)}</dd></div>
+                    <div><dt className="text-[13px] text-slate-500">Сейчас</dt><dd className="text-2xl font-semibold leading-tight text-rose-700">{formatScore(item.signal.current)}</dd></div>
+                  </dl>
                   <Button
-                    size="sm"
+                    className="w-full sm:w-auto"
+                    aria-expanded={openSignalId === item.signal.id}
                     variant={openSignalId === item.signal.id ? "secondary" : "primary"}
-                    onClick={() =>
-                      setOpenSignalId(
-                        openSignalId === item.signal.id ? null : item.signal.id
-                      )
-                    }
+                    onClick={() => {
+                      setCause(CAUSE_PRESETS[0]); setAction(ACTION_PRESETS[0]); setReviewAfterWeeks(payload?.criteria.reviewAfterWeeks ?? 3);
+                      setOpenSignalId(openSignalId === item.signal.id ? null : item.signal.id);
+                    }}
                   >
-                    <Zap size={14} />
                     {openSignalId === item.signal.id ? "Скрыть" : "Принять решение"}
                   </Button>
                 </div>
 
-                <p className="mt-3 text-sm leading-relaxed text-slate-700">
-                  {item.signal.message}
-                </p>
-                <ul className="mt-2 space-y-1">
-                  {item.signal.reasons.map((reason) => (
-                    <li key={reason} className="text-xs leading-relaxed text-slate-500">
-                      — {reason}
-                    </li>
-                  ))}
-                </ul>
+                <details className="mt-4 border-t border-slate-100 pt-3 text-[15px]">
+                  <summary className="w-fit py-1 font-medium text-slate-600 hover:text-slate-900">Почему появился сигнал</summary>
+                  <p className="mt-2 max-w-3xl leading-relaxed text-slate-700">{item.signal.message}</p>
+                  <ul className="mt-2 max-w-3xl list-disc space-y-1 pl-5 text-sm leading-relaxed text-slate-600">
+                    {item.signal.reasons.map((reason) => <li key={reason}>{reason}</li>)}
+                    {item.recentGrades.length > 0 && <li>Последние оценки: {item.recentGrades.map((grade) => grade.value.toLocaleString("ru-RU")).join("; ")}. Динамика считается по недельным средним.</li>}
+                  </ul>
+                </details>
 
                 {openSignalId === item.signal.id && (
                   <form
-                    className="mt-4 space-y-3 rounded-xl border border-slate-200 bg-slate-50/80 p-4"
+                    className="mt-4 space-y-3 rounded-xl bg-slate-50 p-4 sm:p-5"
                     onSubmit={(event) => {
                       event.preventDefault();
                       void submit(item.signal.id);
                     }}
                   >
-                    <label className="block text-[13px] font-medium text-slate-600">
-                      Предполагаемая причина
+                    <label className="block text-sm font-medium text-slate-700">
+                      Предполагаемая причина (можно пока не знать)
                       <select
-                        className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm"
+                        className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[15px]"
                         value={CAUSE_PRESETS.includes(cause) ? cause : "__custom"}
                         onChange={(event) => {
                           if (event.target.value === "__custom") {
@@ -295,7 +263,7 @@ export function SignalsBoard() {
                     </label>
                     {!CAUSE_PRESETS.includes(cause) && (
                       <textarea
-                        className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
+                        className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-[15px]"
                         rows={2}
                         placeholder="Своими словами, без лишних деталей"
                         value={cause}
@@ -303,10 +271,10 @@ export function SignalsBoard() {
                       />
                     )}
 
-                    <label className="block text-[13px] font-medium text-slate-600">
+                    <label className="block text-sm font-medium text-slate-700">
                       Что делаете
                       <select
-                        className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm"
+                        className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[15px]"
                         value={ACTION_PRESETS.includes(action) ? action : "__custom"}
                         onChange={(event) => {
                           if (event.target.value === "__custom") {
@@ -326,21 +294,25 @@ export function SignalsBoard() {
                     </label>
                     {!ACTION_PRESETS.includes(action) && (
                       <textarea
-                        className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
+                        className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-[15px]"
                         rows={2}
                         value={action}
                         onChange={(event) => setAction(event.target.value)}
                       />
                     )}
 
+                    <label className="block text-sm font-medium text-slate-700">
+                      Проверить результат через (недель)
+                      <input type="number" min={1} max={12} required value={reviewAfterWeeks} onChange={(event) => setReviewAfterWeeks(event.target.valueAsNumber)} className="mt-1.5 block w-24 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[15px]" />
+                    </label>
                     <Button
                       type="submit"
-                      disabled={saving || !cause.trim() || !action.trim()}
+                      disabled={saving || !action.trim() || !Number.isInteger(reviewAfterWeeks)}
                     >
                       {saving ? (
                         <Loader2 size={16} className="animate-spin" />
                       ) : (
-                        "Зафиксировать вмешательство"
+                        "Сохранить решение учителя"
                       )}
                     </Button>
                   </form>
@@ -350,34 +322,43 @@ export function SignalsBoard() {
         </div>
       )}
 
+      {openSignals.length > 0 && (
+        <p className="max-w-3xl text-sm leading-relaxed text-slate-500">
+          Причину снижения по оценкам не узнать. Начните с наблюдения или короткой диагностики, выберите действие и срок проверки.
+        </p>
+      )}
+
+      {otherOpen.length > 0 && (
+        <p className="text-[15px] text-slate-600">
+          Ещё {otherOpen.length} {plural(otherOpen.length, "сигнал", "сигнала", "сигналов")} в других классах. Переключите класс вверху страницы.
+        </p>
+      )}
+
       <Card>
         <CardHeader>
-          <div className="flex items-center gap-3">
-            <SectionIcon tone="slate">
-              <AlertTriangle size={17} />
-            </SectionIcon>
-            <CardTitle>Вмешательства и проверка</CardTitle>
-          </div>
+          <CardTitle>Решения и результаты</CardTitle>
         </CardHeader>
 
-        {items.length === 0 ? (
-          <p className="py-6 text-center text-sm text-slate-400">
-            Пока нет зарегистрированных решений. Сигнал без действия — просто шум.
+        {classItems.length === 0 ? (
+          <p className="text-[15px] text-slate-500">
+            Здесь появятся принятые решения и то, как после них изменились оценки.
           </p>
         ) : (
           <div className="space-y-3">
-            {items.map(({ intervention, studentName, review }) => (
+            {classItems.map(({ intervention, studentName, review }) => (
               <div
                 key={intervention.id}
-                className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-4"
+                className="rounded-xl bg-slate-50 p-4 sm:p-5"
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <p className="font-semibold text-slate-900">{studentName}</p>
-                    <p className="mt-0.5 text-xs text-slate-500">
+                    <p className="mt-0.5 text-[13px] text-slate-500">
                       {subjectName(intervention.subjectId)} · {intervention.presumedCause}
                     </p>
                   </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Badge>{intervention.status === "completed" ? "Завершено" : intervention.status === "cancelled" ? "План отменён" : "В работе"}</Badge>
                   {review ? (
                     <Badge variant={outcomeVariant(review.outcome)}>
                       {OUTCOME_LABEL[review.outcome]}
@@ -385,32 +366,36 @@ export function SignalsBoard() {
                   ) : (
                     <Badge>ожидает данные</Badge>
                   )}
+                  </div>
                 </div>
                 <p className="mt-2 text-sm text-slate-700">
                   Действие: {intervention.action}
                 </p>
+                <p className="mt-2 text-[13px] text-slate-500">
+                  Начало: {formatDate(intervention.startedAt)} · Проверка: {review ? formatDate(review.dueAt) : `через ${intervention.reviewAfterWeeks} нед.`}
+                  {review?.readyForReview && intervention.status === "active" ? " · Наступил срок проверки" : ""}
+                </p>
+                {review?.levelNow != null && (
+                  <p className="mt-2 text-sm font-medium text-slate-800">
+                    До работы {formatScore(intervention.dropLevel)} → сейчас {formatScore(review.levelNow)}
+                    {review.dataThrough ? ` · данные по ${formatDate(review.dataThrough)}` : ""}
+                  </p>
+                )}
                 {review && (
                   <p className="mt-2 text-sm leading-relaxed text-slate-600">
                     {review.message}{" "}
-                    <span className="text-slate-400">{review.caveat}</span>
+                    <span className="text-slate-500">{review.caveat}</span>
                   </p>
                 )}
+                <DecisionClosure item={{ intervention, studentName, review }} saving={saving} onClose={closeDecision} />
               </div>
             ))}
           </div>
         )}
       </Card>
-    </div>
-  );
-}
 
-function CountChip({ label, value }: { label: string; value: number }) {
-  return (
-    <div className="rounded-xl border border-white/10 bg-white/[0.07] px-3.5 py-2.5">
-      <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-        {label}
-      </p>
-      <p className="text-lg font-semibold tabular-nums text-white">{value}</p>
+      {payload && <WeeklyOverview payload={payload} results={classResults} />}
+      <AnalysisStatus assessmentType={assessmentType} />
     </div>
   );
 }

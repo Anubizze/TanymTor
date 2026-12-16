@@ -8,11 +8,11 @@ interface BadgeProps {
 }
 
 const variants = {
-  default: "bg-slate-100 text-slate-700 ring-slate-200",
-  success: "bg-emerald-50 text-emerald-700 ring-emerald-200",
-  warning: "bg-amber-50 text-amber-700 ring-amber-200",
-  danger: "bg-rose-50 text-rose-700 ring-rose-200",
-  info: "bg-brand-50 text-brand-700 ring-brand-200",
+  default: "bg-slate-100 text-slate-600",
+  success: "bg-brand-50 text-brand-700",
+  warning: "bg-amber-50 text-amber-800",
+  danger: "bg-rose-50 text-rose-700",
+  info: "bg-sky-50 text-sky-800",
 };
 
 const dots = {
@@ -20,7 +20,7 @@ const dots = {
   success: "bg-emerald-500",
   warning: "bg-amber-500",
   danger: "bg-rose-500",
-  info: "bg-brand-500",
+  info: "bg-sky-500",
 };
 
 export function Badge({
@@ -32,24 +32,12 @@ export function Badge({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset",
+        "inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-0.5 text-[13px] font-medium",
         variants[variant],
         className
       )}
     >
-      {dot && (
-        <span className="relative flex h-1.5 w-1.5">
-          <span
-            className={cn(
-              "absolute inline-flex h-full w-full animate-ping rounded-full opacity-60",
-              dots[variant]
-            )}
-          />
-          <span
-            className={cn("relative inline-flex h-1.5 w-1.5 rounded-full", dots[variant])}
-          />
-        </span>
-      )}
+      {dot && <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", dots[variant])} />}
       {children}
     </span>
   );

@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { Header } from "@/components/layout/Header";
 import { Card } from "@/components/ui/Card";
@@ -7,133 +8,90 @@ import { Button } from "@/components/ui/Button";
 import { ProgressBar, TrendIndicator } from "@/components/ui/ProgressBar";
 import { ClassSetup } from "@/components/roster/ClassSetup";
 import { useAppStore, useContextLessons } from "@/store/useAppStore";
-import {
-  getStudentPreviousPercentage,
-  getTrend,
-} from "@/lib/calculations";
-import { ChevronRight, Trash2 } from "lucide-react";
+import { getTrend } from "@/lib/calculations";
+import { plural } from "@/lib/utils";
+import { Plus, Trash2, X } from "lucide-react";
 
 export default function StudentsPage() {
   const classGroup = useAppStore((s) => s.getClassGroup());
-  const subject = useAppStore((s) => s.getSubject());
   const lessons = useContextLessons();
-  const activeLesson = useAppStore((s) => s.getActiveLesson());
   const removeStudent = useAppStore((s) => s.removeStudent);
 
-  const studentsWithData = classGroup.students.map((student) => {
-    const activeResult = activeLesson?.studentResults.find(
-      (r) => r.studentId === student.id
-    );
-    const prevPct = getStudentPreviousPercentage(
-      student.id,
-      lessons.filter((l) => l.id !== activeLesson?.id)
-    );
+  const [setupOpen, setSetupOpen] = useState(false);
+  const showSetup = setupOpen || !classGroup.id || classGroup.students.length === 0;
 
-    const allResults = lessons
-      .filter((l) => !l.isActive || l.id === activeLesson?.id)
-      .map((lesson) => {
-        const r = lesson.studentResults.find(
-          (sr) => sr.studentId === student.id
-        );
-        return r && r.plusCount + r.minusCount > 0 ? r.percentage : null;
-      })
-      .filter((p): p is number => p !== null);
-
-    const currentPct =
-      activeResult && activeResult.plusCount + activeResult.minusCount > 0
-        ? activeResult.percentage
-        : (allResults[allResults.length - 1] ?? 0);
-
-    const trend =
-      prevPct !== null ? getTrend(currentPct, prevPct) : "stable";
-
-    const avgPct =
-      allResults.length > 0
-        ? Math.round(allResults.reduce((a, b) => a + b, 0) / allResults.length)
-        : 0;
-
-    return {
-      ...student,
-      currentPct,
-      avgPct,
-      trend,
-      trendChange: prevPct !== null ? currentPct - prevPct : 0,
-      lessonsCount: allResults.length,
-    };
-  });
-
-  studentsWithData.sort((a, b) => a.name.localeCompare(b.name, "ru"));
+  const students = classGroup.students
+    .map((student) => {
+      // Newest first: the last result is compared with the one before it.
+      const results = [...lessons]
+        .sort((a, b) => b.date.localeCompare(a.date))
+        .flatMap((lesson) => {
+          const result = lesson.studentResults.find((item) => item.studentId === student.id);
+          return result && result.plusCount + result.minusCount > 0 ? [result.percentage] : [];
+        });
+      return {
+        ...student,
+        current: results[0] as number | undefined,
+        previous: results[1] as number | undefined,
+        average: results.length ? Math.round(results.reduce((sum, value) => sum + value, 0) / results.length) : null,
+        lessonsCount: results.length,
+      };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name, "ru"));
 
   return (
     <div>
       <Header
-        title="Класс"
-        subtitle={
-          classGroup.id
-            ? `${classGroup.name} · ${subject.name} · ${classGroup.students.length} учеников`
-            : "Соберите журнал: класс, ученики, CSV"
+        title="Ученики"
+        subtitle={classGroup.id ? `${students.length} ${plural(students.length, "ученик", "ученика", "учеников")} в классе` : "Создайте класс и добавьте учеников"}
+        actions={
+          students.length > 0 && (
+            <Button variant={setupOpen ? "secondary" : "primary"} aria-expanded={setupOpen} onClick={() => setSetupOpen(!setupOpen)}>
+              {setupOpen ? <X size={17} /> : <Plus size={17} />}
+              {setupOpen ? "Закрыть" : "Добавить или загрузить"}
+            </Button>
+          )
         }
       />
 
-      <div className="mb-6">
-        <ClassSetup />
-      </div>
+      {showSetup && <div className="mb-5"><ClassSetup /></div>}
 
-      {classGroup.id && studentsWithData.length === 0 && (
-        <Card className="mb-6">
-          <p className="py-6 text-center text-sm text-slate-500">
-            В {classGroup.name} пока никого нет. Добавьте ФИО или загрузите CSV —
-            без учеников нечему ставить плюсы и некого ловить сигналом.
-          </p>
+      {students.length > 0 && (
+        <Card padded={false}>
+          <div className="hidden grid-cols-[minmax(0,1fr)_100px_190px_100px_44px] gap-4 border-b border-slate-200 px-6 py-3 text-sm text-slate-500 md:grid">
+            <span>Имя</span><span>Среднее</span><span>Последний урок</span><span>Изменение</span><span />
+          </div>
+          <ul className="divide-y divide-slate-100">
+            {students.map((student) => (
+              <li key={student.id} className="relative grid min-h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-3 active:bg-slate-50 transition-colors hover:bg-slate-50 md:grid-cols-[minmax(0,1fr)_100px_190px_100px_44px] md:gap-4 md:px-6 md:py-2.5">
+                <div className="min-w-0">
+                  <Link href={`/students/${student.id}`} className="block truncate text-[15px] font-medium text-slate-900 after:absolute after:inset-0">{student.name}</Link>
+                  <div className="mt-0.5 flex items-center gap-2 text-sm text-slate-500">
+                    {student.lessonsCount ? `${student.lessonsCount} ${plural(student.lessonsCount, "урок", "урока", "уроков")}` : "Ещё нет отметок"}
+                    {student.current !== undefined && student.previous !== undefined && <span className="md:hidden"><TrendIndicator trend={getTrend(student.current, student.previous)} change={student.current - student.previous} size="sm" /></span>}
+                  </div>
+                </div>
+                <span className="hidden text-[15px] tabular-nums text-slate-700 md:block">{student.average === null ? "—" : `${student.average}%`}</span>
+                {student.current === undefined ? <span className="text-slate-400">—</span> : <ProgressBar value={student.current} size="sm" showLabel className="w-24 md:w-44" />}
+                <span className="hidden md:block">
+                  {student.current !== undefined && student.previous !== undefined ? <TrendIndicator trend={getTrend(student.current, student.previous)} change={student.current - student.previous} size="sm" /> : <span className="text-slate-400">—</span>}
+                </span>
+                <button
+                  type="button"
+                  aria-label={`Удалить из класса: ${student.name}`}
+                  title="Удалить из класса"
+                  className="relative z-10 hidden h-11 w-11 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-700 md:flex"
+                  onClick={() => {
+                    if (confirm(`Удалить ${student.name} из класса?`)) void removeStudent(student.id);
+                  }}
+                >
+                  <Trash2 size={17} />
+                </button>
+              </li>
+            ))}
+          </ul>
         </Card>
       )}
-
-      <div className="grid gap-3">
-        {studentsWithData.map((student, i) => (
-          <Card key={student.id} hover className="!p-4">
-            <div className="flex items-center gap-4">
-              <Link href={`/students/${student.id}`} className="flex min-w-0 flex-1 items-center gap-4">
-                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-indigo-50 text-sm font-bold text-indigo-600">
-                  {i + 1}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="font-medium text-slate-900">{student.name}</p>
-                  <p className="text-xs text-slate-400">
-                    {student.lessonsCount} уроков · средний {student.avgPct}%
-                  </p>
-                </div>
-                <div className="hidden items-center gap-4 sm:flex">
-                  <div className="w-28">
-                    <ProgressBar
-                      value={student.currentPct}
-                      size="sm"
-                      showLabel
-                    />
-                  </div>
-                  <TrendIndicator
-                    trend={student.trend}
-                    change={student.trendChange}
-                    size="sm"
-                  />
-                  <ChevronRight size={18} className="text-slate-300" />
-                </div>
-              </Link>
-              <Button
-                variant="ghost"
-                size="sm"
-                title="Убрать из класса"
-                onClick={() => {
-                  if (confirm(`Удалить ${student.name} из класса?`)) {
-                    void removeStudent(student.id);
-                  }
-                }}
-              >
-                <Trash2 size={16} />
-              </Button>
-            </div>
-          </Card>
-        ))}
-      </div>
     </div>
   );
 }

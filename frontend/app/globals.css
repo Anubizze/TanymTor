@@ -1,45 +1,68 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+  --font-sans: "Golos Text Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
     sans-serif;
 
-  --color-brand-50: #eef2ff;
-  --color-brand-100: #e0e7ff;
-  --color-brand-200: #c7d2fe;
-  --color-brand-300: #a5b4fc;
-  --color-brand-400: #818cf8;
-  --color-brand-500: #6366f1;
-  --color-brand-600: #4f46e5;
-  --color-brand-700: #4338ca;
-  --color-brand-800: #3730a3;
-  --color-brand-900: #312e81;
-  --color-brand-950: #1e1b4b;
+  --color-brand-50: #eff8f5;
+  --color-brand-100: #ddefe7;
+  --color-brand-200: #bcdfd0;
+  --color-brand-300: #8ac6ae;
+  --color-brand-400: #53a98b;
+  --color-brand-500: #2c8b6e;
+  --color-brand-600: #20735b;
+  --color-brand-700: #1d5c4b;
+  --color-brand-800: #1a4a3e;
+  --color-brand-900: #173e35;
+  --color-brand-950: #0a2721;
 
-  --color-accent-300: #c4b5fd;
-  --color-accent-400: #a78bfa;
-  --color-accent-500: #8b5cf6;
-  --color-accent-600: #7c3aed;
+  /* Neutrals carry a trace of the brand green, so greys and greens read as one family. */
+  --color-slate-50: #f6f8f7;
+  --color-slate-100: #edf1ef;
+  --color-slate-200: #dde4e0;
+  --color-slate-300: #c3cdc8;
+  --color-slate-400: #8b9a93;
+  --color-slate-500: #5b6a64;
+  --color-slate-600: #45534d;
+  --color-slate-700: #333f3a;
+  --color-slate-800: #212b27;
+  --color-slate-900: #131b18;
+  --color-slate-950: #0a100e;
+
+  /* "Success" is the brand green: one green in the product, not two. */
+  --color-emerald-50: #eff8f5;
+  --color-emerald-100: #ddefe7;
+  --color-emerald-200: #bcdfd0;
+  --color-emerald-300: #8ac6ae;
+  --color-emerald-400: #53a98b;
+  --color-emerald-500: #2c8b6e;
+  --color-emerald-600: #20735b;
+  --color-emerald-700: #1d5c4b;
+  --color-emerald-800: #1a4a3e;
+  --color-emerald-900: #173e35;
+  --color-emerald-950: #0a2721;
+
+  --color-accent-300: #a9d9ce;
+  --color-accent-400: #73b9a9;
+  --color-accent-500: #469984;
+  --color-accent-600: #287d68;
 
   --color-ink-600: #2f3854;
   --color-ink-700: #232a42;
   --color-ink-800: #161c2f;
-  --color-ink-900: #0e1220;
-  --color-ink-950: #080b14;
+  --color-ink-900: #153b34;
+  --color-ink-950: #102d28;
 
   --shadow-soft: 0 1px 2px 0 rgb(15 23 42 / 0.04),
     0 4px 14px -4px rgb(15 23 42 / 0.08);
   --shadow-lift: 0 2px 4px -2px rgb(15 23 42 / 0.06),
     0 14px 30px -10px rgb(15 23 42 / 0.16);
-  --shadow-glow: 0 10px 26px -10px rgb(79 70 229 / 0.6);
+  --shadow-glow: 0 6px 16px -6px rgb(32 115 91 / 0.25);
   --shadow-glow-emerald: 0 10px 26px -10px rgb(16 185 129 / 0.55);
 
   --animate-fade-up: fade-up 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
   --animate-fade-in: fade-in 0.45s ease-out both;
   --animate-pop: pop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) both;
-  --animate-shimmer: shimmer 2.4s linear infinite;
-  --animate-float: float 14s ease-in-out infinite;
-  --animate-drift: drift 18s ease-in-out infinite;
 
   @keyframes fade-up {
     from {
@@ -72,34 +95,6 @@
     }
   }
 
-  @keyframes shimmer {
-    from {
-      background-position: 200% 0;
-    }
-    to {
-      background-position: -200% 0;
-    }
-  }
-
-  @keyframes float {
-    0%,
-    100% {
-      transform: translate3d(0, 0, 0) scale(1);
-    }
-    50% {
-      transform: translate3d(0, -20px, 0) scale(1.05);
-    }
-  }
-
-  @keyframes drift {
-    0%,
-    100% {
-      transform: translate3d(0, 0, 0);
-    }
-    50% {
-      transform: translate3d(24px, 16px, 0);
-    }
-  }
 }
 
 @layer base {
@@ -107,129 +102,26 @@
     @apply bg-slate-50 text-slate-900 antialiased;
   }
 
+  button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
+  button:not(:disabled), summary, select { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--color-brand-500); outline-offset: 4px; }
+  ::selection { background: var(--color-brand-100); color: var(--color-brand-900); }
+
   h1,
   h2,
   h3,
   h4 {
-    letter-spacing: -0.02em;
+    letter-spacing: -0.012em;
+    text-wrap: balance;
   }
 }
 
 .app-backdrop {
-  background-color: #f6f7fc;
-  background-image:
-    radial-gradient(
-      900px 520px at 8% -10%,
-      rgb(99 102 241 / 0.13),
-      transparent 62%
-    ),
-    radial-gradient(
-      760px 440px at 102% -4%,
-      rgb(139 92 246 / 0.11),
-      transparent 58%
-    ),
-    radial-gradient(
-      680px 420px at 82% 108%,
-      rgb(16 185 129 / 0.09),
-      transparent 58%
-    );
-  background-attachment: fixed;
+  background: var(--color-slate-50);
 }
 
 .auth-backdrop {
-  background-color: var(--color-ink-950);
-  background-image:
-    radial-gradient(
-      760px 520px at 18% 12%,
-      rgb(99 102 241 / 0.42),
-      transparent 62%
-    ),
-    radial-gradient(
-      620px 460px at 88% 84%,
-      rgb(139 92 246 / 0.34),
-      transparent 60%
-    ),
-    radial-gradient(
-      520px 380px at 62% 6%,
-      rgb(56 189 248 / 0.16),
-      transparent 58%
-    );
-}
-
-.sidebar-backdrop {
-  background-color: var(--color-ink-950);
-  background-image:
-    radial-gradient(
-      420px 320px at 20% 4%,
-      rgb(99 102 241 / 0.34),
-      transparent 66%
-    ),
-    radial-gradient(
-      360px 300px at 90% 96%,
-      rgb(139 92 246 / 0.22),
-      transparent 64%
-    );
-}
-
-.grid-lines {
-  background-image:
-    linear-gradient(rgb(255 255 255 / 0.05) 1px, transparent 1px),
-    linear-gradient(90deg, rgb(255 255 255 / 0.05) 1px, transparent 1px);
-  background-size: 44px 44px;
-}
-
-.surface {
-  border-radius: 1rem;
-  border: 1px solid rgb(255 255 255 / 0.75);
-  background: rgb(255 255 255 / 0.86);
-  backdrop-filter: blur(20px);
-  box-shadow:
-    var(--shadow-soft),
-    inset 0 1px 0 0 rgb(255 255 255 / 0.9);
-}
-
-.text-gradient {
-  background-image: linear-gradient(
-    120deg,
-    var(--color-brand-600),
-    var(--color-accent-500) 55%,
-    var(--color-brand-500)
-  );
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
-.text-gradient-light {
-  background-image: linear-gradient(
-    120deg,
-    #ffffff,
-    var(--color-brand-200) 60%,
-    var(--color-accent-300)
-  );
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
-.sheen {
-  position: relative;
-  overflow: hidden;
-}
-
-.sheen::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    100deg,
-    transparent 20%,
-    rgb(255 255 255 / 0.35) 45%,
-    transparent 70%
-  );
-  background-size: 200% 100%;
-  animation: shimmer 2.4s linear infinite;
-  pointer-events: none;
+  background: var(--color-brand-950);
 }
 
 .lift {
@@ -239,9 +131,32 @@
 }
 
 .lift:hover {
-  transform: translateY(-3px);
+  transform: translateY(-2px);
   box-shadow: var(--shadow-lift);
 }
+
+.data-table { border-collapse: separate; border-spacing: 0; }
+.data-table th { background: var(--color-slate-50); font-size: 13px; font-weight: 500; color: var(--color-slate-500); white-space: nowrap; }
+.data-table td, .data-table th { border-bottom: 1px solid var(--color-slate-100); padding: 13px 18px; }
+.data-table tbody tr:last-child td { border-bottom: 0; }
+.data-table tbody tr:hover { background: var(--color-slate-50); }
+.data-table tbody tr { transition: background 150ms ease; }
+
+@media (max-width: 640px) {
+  .data-table td, .data-table th { padding: 12px; }
+}
+
+/* iOS zooms into fields with text under 16px. */
+@media (max-width: 1023px) {
+  input, select, textarea { font-size: 16px; }
+}
+
+/* Bottom sheet */
+html:has(dialog.sheet[open]) { overflow: hidden; }
+.sheet { max-height: 85dvh; overscroll-behavior: contain; }
+.sheet::backdrop { background: rgb(10 16 14 / 0.5); }
+.sheet[open] { animation: sheet-up 0.28s cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes sheet-up { from { transform: translateY(100%); } }
 
 .ring-focus:focus-visible {
   outline: none;

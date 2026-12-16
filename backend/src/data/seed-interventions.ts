@@ -40,6 +40,7 @@ export async function seedDemoInterventions(grades: Grade[]): Promise<void> {
           "Пропуски занятий по болезни, тема «Линейные уравнения» отработана самостоятельно",
         action:
           "Индивидуальные консультации два раза в неделю и повторная отработка темы",
+        startedAt: found.signal.weekStart,
       })
     );
     return;

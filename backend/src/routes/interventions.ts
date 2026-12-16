@@ -1,11 +1,12 @@
 import { Router } from "express";
-import { createIntervention, reviewIntervention } from "@tanymtor/shared";
+import { configForType, createIntervention, reviewIntervention, seriesKey } from "@tanymtor/shared";
 import type { Intervention, InterventionReview } from "@tanymtor/shared";
 import {
   evaluateSnapshot,
   findSeries,
   isSignal,
   loadAnalysis,
+  parseAssessmentType,
   type AnalysisSnapshot,
 } from "../services/analysis";
 import { interventionStore } from "../store/interventions";
@@ -15,13 +16,14 @@ export const interventionsRouter = Router();
 
 interventionsRouter.get("/", async (req: AuthedRequest, res, next) => {
   try {
-    const snapshot = await loadAnalysis(req.teacher?.id);
+    const assessmentType = parseAssessmentType(req.query.assessmentType);
+    const snapshot = await loadAnalysis(req.teacher?.id, assessmentType);
     const nameById = new Map(
       snapshot.students.map((student) => [student.id, student.name])
     );
 
     const items = (await interventionStore.list()).filter(
-      (item) => item.teacherId === req.teacher?.id
+      (item) => item.teacherId === req.teacher?.id && (item.assessmentType ?? "FO") === assessmentType
     );
 
     res.json({
@@ -39,17 +41,22 @@ interventionsRouter.get("/", async (req: AuthedRequest, res, next) => {
 
 interventionsRouter.post("/", async (req: AuthedRequest, res, next) => {
   try {
-    const { signalId, presumedCause, action } = req.body ?? {};
+    const assessmentType = parseAssessmentType(req.body?.assessmentType);
+    const { signalId, presumedCause, action, reviewAfterWeeks = configForType(assessmentType).reviewAfterWeeks } = req.body ?? {};
 
-    if (!signalId || !presumedCause || !action) {
+    if (typeof signalId !== "string" || !signalId.trim() || typeof action !== "string" || !action.trim() || (presumedCause !== undefined && typeof presumedCause !== "string")) {
       res.status(400).json({
         error:
-          "Нужно указать signalId, presumedCause (предполагаемая причина) и action (что делает учитель).",
+          "Укажите сигнал и действие учителя. Причину можно уточнить после диагностики.",
       });
       return;
     }
+    if (!Number.isInteger(reviewAfterWeeks) || reviewAfterWeeks < 1 || reviewAfterWeeks > 12) {
+      res.status(400).json({ error: "Срок проверки — целое число от 1 до 12 недель" });
+      return;
+    }
 
-    const snapshot = await loadAnalysis(req.teacher?.id);
+    const snapshot = await loadAnalysis(req.teacher?.id, assessmentType);
     const found = evaluateSnapshot(snapshot)
       .filter(isSignal)
       .find((evaluation) => evaluation.signal.id === signalId);
@@ -67,15 +74,21 @@ interventionsRouter.post("/", async (req: AuthedRequest, res, next) => {
       });
       return;
     }
+    const active = (await interventionStore.list()).find((item) => item.teacherId === req.teacher?.id && item.studentId === found.studentId && item.subjectId === found.subjectId && (item.assessmentType ?? "FO") === assessmentType && (item.status === "active" || item.status === "under_review"));
+    if (active) {
+      res.status(409).json({ error: "По ученику и предмету уже есть решение в работе" });
+      return;
+    }
 
     const intervention = await interventionStore.add(
-      createIntervention({
+      { ...createIntervention({
         id: await interventionStore.nextId(),
         signal: found.signal,
         teacherId: req.teacher?.id ?? "unknown",
-        presumedCause,
-        action,
-      })
+        presumedCause: presumedCause?.trim() || "Нужна диагностика — причина пока неясна",
+        action: action.trim(),
+        reviewAfterWeeks,
+      }), assessmentType }
     );
 
     res.status(201).json({ intervention });
@@ -92,7 +105,7 @@ interventionsRouter.get("/:id/review", async (req: AuthedRequest, res, next) => 
       return;
     }
 
-    const snapshot = await loadAnalysis(req.teacher?.id);
+    const snapshot = await loadAnalysis(req.teacher?.id, intervention.assessmentType);
     const review = buildReview(intervention, snapshot);
 
     if (!review) {
@@ -106,10 +119,44 @@ interventionsRouter.get("/:id/review", async (req: AuthedRequest, res, next) => 
   }
 });
 
+interventionsRouter.patch("/:id", async (req: AuthedRequest, res, next) => {
+  try {
+    const intervention = await interventionStore.get(req.params.id);
+    if (!intervention || intervention.teacherId !== req.teacher?.id) {
+      res.status(404).json({ error: "Решение не найдено" });
+      return;
+    }
+    if (intervention.status === "completed" || intervention.status === "cancelled") {
+      res.status(409).json({ error: "Решение уже закрыто" });
+      return;
+    }
+    const { status, completionNote } = req.body ?? {};
+    if ((status !== "completed" && status !== "cancelled") || typeof completionNote !== "string" || !completionNote.trim()) {
+      res.status(400).json({ error: "Укажите итог учителя и статус completed или cancelled" });
+      return;
+    }
+    const snapshot = await loadAnalysis(req.teacher?.id, intervention.assessmentType);
+    const review = buildReview(intervention, snapshot);
+    if (status === "completed" && (!review?.readyForReview || review.outcome === "inconclusive")) {
+      res.status(409).json({ error: "Для завершения дождитесь срока проверки и достаточных новых данных" });
+      return;
+    }
+    const saved = await interventionStore.close(intervention.id, {
+      status, completionNote: completionNote.trim(), closedAt: new Date().toISOString(), finalReview: review ?? undefined,
+    });
+    if (!saved) {
+      res.status(409).json({ error: "Решение уже закрыто" });
+      return;
+    }
+    res.json({ intervention: saved });
+  } catch (error) { next(error); }
+});
+
 function buildReview(
   intervention: Intervention,
   snapshot: AnalysisSnapshot
 ): InterventionReview | null {
+  if (intervention.finalReview) return intervention.finalReview;
   const series = findSeries(
     snapshot.series,
     intervention.studentId,
@@ -120,6 +167,7 @@ function buildReview(
   return reviewIntervention(
     intervention,
     series,
-    snapshot.classSeriesBySubject.get(intervention.subjectId)
+    snapshot.classSeriesByPair.get(seriesKey(intervention.studentId, intervention.subjectId)),
+    snapshot.weekly.criteria
   );
 }

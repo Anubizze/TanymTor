@@ -22,21 +22,21 @@ export function Input({
       {label && (
         <label
           htmlFor={inputId}
-          className="block text-[13px] font-medium text-slate-600"
+          className="block text-sm font-medium text-slate-700"
         >
           {label}
         </label>
       )}
       <div className="relative">
         {icon && (
-          <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
+          <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500">
             {icon}
           </span>
         )}
         <input
           id={inputId}
           className={cn(
-            "w-full rounded-xl border bg-white/90 py-2.5 text-sm text-slate-900 transition-all duration-200 placeholder:text-slate-400 focus:outline-none",
+            "w-full rounded-xl border min-h-11 bg-white py-2 text-[15px] text-slate-900 transition-all duration-200 placeholder:text-slate-400 focus:outline-none",
             icon ? "pl-10 pr-4" : "px-4",
             error
               ? "border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-500/10"
@@ -46,7 +46,7 @@ export function Input({
           {...props}
         />
       </div>
-      {error && <p className="text-xs font-medium text-rose-500">{error}</p>}
+      {error && <p className="text-[13px] font-medium text-rose-500">{error}</p>}
     </div>
   );
 }

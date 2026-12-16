@@ -11,10 +11,9 @@ import {
   Area,
   AreaChart,
 } from "recharts";
-import { Card, CardHeader, CardTitle, SectionIcon } from "@/components/ui/Card";
+import { Card, CardHeader, CardTitle } from "@/components/ui/Card";
 import { formatShortDate } from "@/lib/calculations";
 import type { Lesson } from "@/lib/types";
-import { Activity } from "lucide-react";
 
 const tooltipStyle = {
   borderRadius: "14px",
@@ -46,22 +45,8 @@ export function ClassTrendChart({ lessons }: ClassTrendChartProps) {
   return (
     <Card className="h-full">
       <CardHeader>
-        <div className="flex items-center gap-3">
-          <SectionIcon tone="brand">
-            <Activity size={17} />
-          </SectionIcon>
-          <div>
-            <CardTitle>Динамика класса</CardTitle>
-            {data.length > 0 && (
-              <p className="mt-0.5 text-xs text-slate-500">
-                Средний результат за период —{" "}
-                <span className="font-semibold tabular-nums text-slate-700">
-                  {average}%
-                </span>
-              </p>
-            )}
-          </div>
-        </div>
+        <CardTitle>Динамика класса</CardTitle>
+        {data.length > 0 && <p className="text-[15px] text-slate-500">в среднем <span className="font-semibold tabular-nums text-slate-800">{average}%</span></p>}
       </CardHeader>
 
       {data.length === 0 ? (
@@ -69,43 +54,41 @@ export function ClassTrendChart({ lessons }: ClassTrendChartProps) {
           <p className="text-sm font-medium text-slate-500">
             Недостаточно данных для графика
           </p>
-          <p className="mt-1 text-xs text-slate-400">
+          <p className="mt-1 text-[13px] text-slate-500">
             Проведите хотя бы один урок
           </p>
         </div>
       ) : (
         <div className="h-64">
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={data} margin={{ top: 6, right: 6, bottom: 0, left: -18 }}>
+            <AreaChart data={data} margin={{ top: 6, right: 12, bottom: 4, left: 0 }}>
               <defs>
                 <linearGradient id="areaFill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#6366f1" stopOpacity={0.32} />
-                  <stop offset="60%" stopColor="#8b5cf6" stopOpacity={0.1} />
-                  <stop offset="100%" stopColor="#8b5cf6" stopOpacity={0} />
-                </linearGradient>
-                <linearGradient id="lineStroke" x1="0" y1="0" x2="1" y2="0">
-                  <stop offset="0%" stopColor="#4f46e5" />
-                  <stop offset="100%" stopColor="#8b5cf6" />
+                  <stop offset="0%" stopColor="#53a98b" stopOpacity={0.2} />
+                  <stop offset="60%" stopColor="#53a98b" stopOpacity={0.07} />
+                  <stop offset="100%" stopColor="#53a98b" stopOpacity={0} />
                 </linearGradient>
               </defs>
-              <CartesianGrid strokeDasharray="4 6" stroke="#e2e8f0" vertical={false} />
+              <CartesianGrid stroke="#dde4e0" vertical={false} />
               <XAxis
                 dataKey="name"
-                tick={{ fontSize: 12, fill: "#94a3b8" }}
+                tick={{ fontSize: 13, fill: "#5b6a64" }}
                 axisLine={false}
                 tickLine={false}
+                interval="preserveStartEnd"
+                padding={{ left: 22, right: 22 }}
                 dy={6}
               />
               <YAxis
                 domain={[0, 100]}
-                tick={{ fontSize: 12, fill: "#94a3b8" }}
+                tick={{ fontSize: 13, fill: "#5b6a64" }}
                 axisLine={false}
                 tickLine={false}
                 tickFormatter={(v) => `${v}%`}
-                width={52}
+                width={46}
               />
               <Tooltip
-                cursor={{ stroke: "#c7d2fe", strokeWidth: 2 }}
+                cursor={{ stroke: "#bcdfd0", strokeWidth: 2 }}
                 contentStyle={tooltipStyle}
                 formatter={(value: number) => [`${value}%`, "Результат"]}
                 labelFormatter={(label, payload) => {
@@ -114,16 +97,16 @@ export function ClassTrendChart({ lessons }: ClassTrendChartProps) {
                 }}
               />
               <Area
-                type="monotone"
+                type="linear"
                 dataKey="result"
-                stroke="url(#lineStroke)"
+                stroke="#20735b"
                 strokeWidth={2.5}
                 fill="url(#areaFill)"
-                dot={{ r: 3, fill: "#ffffff", stroke: "#6366f1", strokeWidth: 2 }}
+                dot={{ r: 3, fill: "#ffffff", stroke: "#2c8b6e", strokeWidth: 2 }}
                 activeDot={{
                   r: 6,
                   fill: "#ffffff",
-                  stroke: "#4f46e5",
+                  stroke: "#20735b",
                   strokeWidth: 3,
                 }}
               />
@@ -144,7 +127,7 @@ export function StudentTrendChart({ data, studentName }: StudentTrendChartProps)
   if (data.length === 0) {
     return (
       <div className="flex h-48 items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/60">
-        <p className="text-sm text-slate-400">Недостаточно данных</p>
+        <p className="text-sm text-slate-500">Недостаточно данных</p>
       </div>
     );
   }
@@ -152,41 +135,37 @@ export function StudentTrendChart({ data, studentName }: StudentTrendChartProps)
   return (
     <div className="h-48">
       <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={data} margin={{ top: 6, right: 6, bottom: 0, left: -18 }}>
-          <defs>
-            <linearGradient id="studentStroke" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stopColor="#4f46e5" />
-              <stop offset="100%" stopColor="#8b5cf6" />
-            </linearGradient>
-          </defs>
-          <CartesianGrid strokeDasharray="4 6" stroke="#e2e8f0" vertical={false} />
+        <LineChart data={data} margin={{ top: 6, right: 12, bottom: 4, left: 0 }}>
+          <CartesianGrid stroke="#dde4e0" vertical={false} />
           <XAxis
             dataKey="name"
-            tick={{ fontSize: 11, fill: "#94a3b8" }}
+            tick={{ fontSize: 13, fill: "#5b6a64" }}
             axisLine={false}
             tickLine={false}
+            interval="preserveStartEnd"
+            padding={{ left: 22, right: 22 }}
             dy={4}
           />
           <YAxis
             domain={[0, 100]}
-            tick={{ fontSize: 11, fill: "#94a3b8" }}
+            tick={{ fontSize: 13, fill: "#5b6a64" }}
             axisLine={false}
             tickLine={false}
             tickFormatter={(v) => `${v}%`}
-            width={48}
+            width={46}
           />
           <Tooltip
-            cursor={{ stroke: "#c7d2fe", strokeWidth: 2 }}
+            cursor={{ stroke: "#bcdfd0", strokeWidth: 2 }}
             contentStyle={tooltipStyle}
             formatter={(value: number) => [`${value}%`, studentName]}
           />
           <Line
-            type="monotone"
+            type="linear"
             dataKey="result"
-            stroke="url(#studentStroke)"
+            stroke="#20735b"
             strokeWidth={2.5}
-            dot={{ r: 3.5, fill: "#ffffff", stroke: "#6366f1", strokeWidth: 2 }}
-            activeDot={{ r: 6, fill: "#ffffff", stroke: "#4f46e5", strokeWidth: 3 }}
+            dot={{ r: 3.5, fill: "#ffffff", stroke: "#2c8b6e", strokeWidth: 2 }}
+            activeDot={{ r: 6, fill: "#ffffff", stroke: "#20735b", strokeWidth: 3 }}
           />
         </LineChart>
       </ResponsiveContainer>

@@ -1,13 +1,8 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
+// Golos Text is drawn for Cyrillic, including the Kazakh letters. The package ships
+// the font files, so neither the build nor the browser depends on Google Fonts.
+import "@fontsource-variable/golos-text";
 import "./globals.css";
-
-const inter = Inter({
-  subsets: ["latin", "cyrillic"],
-  variable: "--font-inter",
-  weight: ["400", "500", "600", "700"],
-  display: "swap",
-});
 
 export const metadata: Metadata = {
   title: "TanymTor — Учёт успеваемости",
@@ -16,7 +11,8 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#080b14",
+  themeColor: "#0a2721",
+  viewportFit: "cover",
 };
 
 export default function RootLayout({
@@ -26,7 +22,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="ru">
-      <body className={`${inter.variable} font-sans`}>{children}</body>
+      <body className="font-sans">{children}</body>
     </html>
   );
 }

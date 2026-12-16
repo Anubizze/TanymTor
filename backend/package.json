@@ -5,8 +5,11 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "build": "tsc",
+    "test": "npm run build --prefix ../shared && npm run build && node --test tests/*.test.cjs",
     "start": "node dist/index.js",
+    "db:refresh-demo": "tsx src/scripts/refresh-demo.ts",
     "db:reseed": "tsx src/scripts/reseed.ts",
+    "admin:create": "tsx src/scripts/create-admin.ts",
     "db:generate": "drizzle-kit generate",
     "db:studio": "drizzle-kit studio"
   },

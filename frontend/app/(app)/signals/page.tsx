@@ -7,8 +7,7 @@ export default function SignalsPage() {
   return (
     <div>
       <Header
-        title="Сигналы"
-        subtitle="Падение относительно личной нормы → ваша гипотеза → проверка через недели"
+        title="Сигналы и решения"
       />
       <SignalsBoard />
     </div>

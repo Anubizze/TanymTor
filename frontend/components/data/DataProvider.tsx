@@ -34,7 +34,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           {LOCAL_DATA_MODE ? "Не удалось загрузить локальные данные" : "Не удалось загрузить данные с сервера"}
         </p>
         <p className="mt-2 text-sm text-slate-500">{error}</p>
-        <p className="mt-2 text-xs text-slate-400">
+        <p className="mt-2 text-[13px] text-slate-500">
           {LOCAL_DATA_MODE ? "Проверьте, разрешено ли сохранение данных сайта в браузере." : "Проверьте доступность бэкенда."}
         </p>
         <Button className="mt-4" onClick={() => void hydrate()}>

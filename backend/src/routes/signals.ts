@@ -1,24 +1,24 @@
 import { Router } from "express";
-import { evaluateSnapshot, loadAnalysis } from "../services/analysis";
+import { loadAnalysis, parseAssessmentType } from "../services/analysis";
+import { seriesKey } from "@tanymtor/shared";
 import type { AuthedRequest } from "../middleware/auth";
 
 export const signalsRouter = Router();
 
 signalsRouter.get("/", async (req: AuthedRequest, res, next) => {
   try {
-    const snapshot = await loadAnalysis(req.teacher?.id);
-    const nameById = new Map(
-      snapshot.students.map((student) => [student.id, student.name])
-    );
-
-    const results = evaluateSnapshot(snapshot).map((evaluation) => ({
-      ...evaluation,
-      studentName: nameById.get(evaluation.studentId) ?? evaluation.studentId,
-    }));
+    const assessmentType = parseAssessmentType(req.query.assessmentType);
+    const snapshot = await loadAnalysis(req.teacher?.id, assessmentType);
+    const results = snapshot.weekly.results;
 
     res.json({
       source: snapshot.source.name,
+      assessmentType,
       generatedAt: new Date().toISOString(),
+      weekStart: snapshot.weekly.weekStart,
+      periodEnd: snapshot.weekly.periodEnd,
+      latestGradeDate: snapshot.weekly.latestGradeDate,
+      criteria: snapshot.weekly.criteria,
       counts: {
         signals: results.filter((r) => r.status === "signal").length,
         stable: results.filter((r) => r.status === "stable").length,
@@ -35,7 +35,7 @@ signalsRouter.get("/", async (req: AuthedRequest, res, next) => {
 
 signalsRouter.get("/series/:studentId/:subjectId", async (req: AuthedRequest, res, next) => {
   try {
-    const snapshot = await loadAnalysis(req.teacher?.id);
+    const snapshot = await loadAnalysis(req.teacher?.id, parseAssessmentType(req.query.assessmentType));
     const series = snapshot.series.find(
       (item) =>
         item.studentId === req.params.studentId &&
@@ -49,7 +49,7 @@ signalsRouter.get("/series/:studentId/:subjectId", async (req: AuthedRequest, re
 
     res.json({
       series,
-      classSeries: snapshot.classSeriesBySubject.get(req.params.subjectId),
+      classSeries: snapshot.classSeriesByPair.get(seriesKey(req.params.studentId, req.params.subjectId)),
     });
   } catch (error) {
     next(error);

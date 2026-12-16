@@ -1,4 +1,6 @@
 import type { ClassSubjectSeries, Grade, StudentSubjectSeries, WeeklyPoint } from "./types";
+/** School calendar in Kazakhstan (UTC+5), independent of the server timezone. */
+export declare function schoolDate(now?: Date): string;
 export declare function isoWeekStart(dateISO: string): string;
 export declare function addDays(dateISO: string, count: number): string;
 export declare function addWeeks(weekStart: string, count: number): string;

@@ -10,10 +10,11 @@ export const dbSource: GradeSource = {
 
   async fetchStudents(): Promise<StudentRef[]> {
     return db
-      .select({ id: students.id, name: students.name })
+      .select({ id: students.id, name: students.name, classId: students.classId })
       .from(students)
       .where(isNotNull(students.classId))
-      .orderBy(asc(students.name));
+      .orderBy(asc(students.name))
+      .then((rows) => rows.map((row) => ({ ...row, classId: row.classId ?? undefined })));
   },
 
   async fetchSubjects(): Promise<Subject[]> {
@@ -30,6 +31,7 @@ export const dbSource: GradeSource = {
         studentId: grades.studentId,
         subjectId: grades.subjectId,
         value: grades.value,
+        assessmentType: grades.assessmentType,
         date: grades.date,
       })
       .from(grades)

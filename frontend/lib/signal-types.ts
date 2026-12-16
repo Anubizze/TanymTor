@@ -1,3 +1,5 @@
+import type { AnalysisConfig, Grade } from "../../shared/src";
+
 export type SignalLevel = "watch" | "attention" | "intervene";
 
 export interface Signal {
@@ -27,14 +29,22 @@ export interface SignalResult {
   studentName: string;
   weekStart?: string | null;
   note?: string;
-  current?: number;
+  current?: number | null;
   baseline?: number;
   signal?: Signal;
+  previous: number | null;
+  change: number | null;
+  gradeCount: number;
+  recentGrades: Grade[];
 }
 
 export interface SignalsPayload {
   source: string;
   generatedAt: string;
+  weekStart: string;
+  periodEnd: string;
+  latestGradeDate: string | null;
+  criteria: AnalysisConfig;
   counts: {
     signals: number;
     stable: number;
@@ -56,6 +66,9 @@ export interface Intervention {
   startedAt: string;
   reviewAfterWeeks: number;
   status: "active" | "under_review" | "completed" | "cancelled";
+  closedAt?: string;
+  completionNote?: string;
+  finalReview?: InterventionReview;
 }
 
 export type InterventionOutcome =
@@ -78,6 +91,9 @@ export interface InterventionReview {
   outcome: InterventionOutcome;
   message: string;
   caveat: string;
+  dueAt: string;
+  readyForReview: boolean;
+  dataThrough: string | null;
 }
 
 export interface InterventionItem {
@@ -87,14 +103,15 @@ export interface InterventionItem {
 }
 
 export const CAUSE_PRESETS = [
+  "Нужна диагностика — причина пока неясна",
   "Не усвоена тема",
   "Пропуски занятий",
   "Сложность контрольной / темы",
-  "Нужна диагностика — причина пока неясна",
   "Личные обстоятельства (без деталей в системе)",
 ];
 
 export const ACTION_PRESETS = [
+  "Дополнительная диагностика",
   "Индивидуальная консультация",
   "Повтор темы на уроке",
   "Дополнительные задания",
@@ -114,5 +131,5 @@ export const OUTCOME_LABEL: Record<InterventionOutcome, string> = {
   partial: "Частичный сдвиг",
   no_change: "Без изменения",
   worsened: "Ухудшение",
-  inconclusive: "Пока рано судить",
+  inconclusive: "Недостаточно данных для вывода",
 };

@@ -1,3 +1,5 @@
+import { passwordProblem } from "../../shared/src";
+
 export async function hashPassword(password: string): Promise<string> {
   const encoder = new TextEncoder();
   const data = encoder.encode(password);
@@ -11,11 +13,8 @@ export function validateEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
 
-export function validatePassword(password: string): string | null {
-  if (password.length < 6) {
-    return "Пароль должен содержать минимум 6 символов";
-  }
-  return null;
+export function validatePassword(password: string, email = ""): string | null {
+  return passwordProblem(password, email);
 }
 
 export function validateName(name: string): string | null {

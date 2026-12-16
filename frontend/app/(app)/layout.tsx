@@ -13,8 +13,8 @@ export default function AppLayout({
       <DataProvider>
         <div className="app-backdrop min-h-screen">
           <Sidebar />
-          <main className="ml-72 min-h-screen px-8 pb-14 pt-4">
-            <div className="mx-auto max-w-[1400px]"><LocalDataNotice />{children}</div>
+          <main className="min-h-screen px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-4 sm:px-7 lg:ml-[260px] lg:px-9 lg:pb-12 lg:pt-5 xl:px-10">
+            <div className="mx-auto max-w-[1280px]"><LocalDataNotice />{children}</div>
           </main>
         </div>
       </DataProvider>

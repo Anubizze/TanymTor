@@ -6,7 +6,10 @@ export interface Subject {
 export interface StudentRef {
   id: string;
   name: string;
+  classId?: string;
 }
+
+export type AssessmentType = "FO" | "SOR" | "SOCH" | "LESSON";
 
 export interface Grade {
   id: string;
@@ -14,12 +17,32 @@ export interface Grade {
   subjectId: string;
   value: number;
   date: string;
+  assessmentType?: AssessmentType;
 }
 
 export interface GradingScale {
   min: number;
   max: number;
   passingThreshold: number;
+}
+
+/** Inclusive school dates, YYYY-MM-DD. */
+export interface Vacation {
+  name: string;
+  start: string;
+  end: string;
+}
+
+export interface CriteriaOverrides {
+  minGradesPerWeek?: number;
+  minBaselineWeeks?: number;
+  minAbsoluteDrop?: number;
+  passingThreshold?: number;
+}
+
+export interface SchoolSettings {
+  vacations: Vacation[];
+  criteria: Partial<Record<AssessmentType, CriteriaOverrides>>;
 }
 
 export interface AnalysisConfig {
@@ -34,6 +57,13 @@ export interface AnalysisConfig {
   recoveryTolerance: number;
   sustainedWeeksForOutcome: number;
   reviewAfterWeeks: number;
+  /**
+   * 0: only the reporting week counts and declines must follow week by week.
+   * Above 0 (rare works): the latest work stays current for this many school
+   * weeks and works are compared in order, regardless of the gaps between them.
+   */
+  observationMaxAgeWeeks: number;
+  vacations: Vacation[];
 }
 
 export interface WeeklyPoint {
@@ -121,6 +151,7 @@ export type InterventionOutcome =
   | "inconclusive";
 
 export interface Intervention {
+  assessmentType?: AssessmentType;
   id: string;
   signalId: string;
   studentId: string;
@@ -133,6 +164,9 @@ export interface Intervention {
   startedAt: string;
   reviewAfterWeeks: number;
   status: InterventionStatus;
+  closedAt?: string;
+  completionNote?: string;
+  finalReview?: InterventionReview;
 }
 
 export interface InterventionReview {
@@ -148,4 +182,7 @@ export interface InterventionReview {
   outcome: InterventionOutcome;
   message: string;
   caveat: string;
+  dueAt: string;
+  readyForReview: boolean;
+  dataThrough: string | null;
 }

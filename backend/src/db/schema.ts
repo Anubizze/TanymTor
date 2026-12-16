@@ -17,6 +17,7 @@ export const teachers = pgTable("teachers", {
   passwordHash: text("password_hash").notNull(),
   role: text("role").notNull().default("teacher"),
   status: text("status").notNull().default("approved"),
+  mustChangePassword: boolean("must_change_password").notNull().default(false),
   approvedAt: timestamp("approved_at", { withTimezone: true }),
   approvedBy: text("approved_by"),
   createdAt: timestamp("created_at", { withTimezone: true })
@@ -54,6 +55,10 @@ export const grades = pgTable("grades", {
     .notNull()
     .references(() => subjects.id, { onDelete: "cascade" }),
   value: real("value").notNull(),
+  assessmentType: text("assessment_type").notNull().default("FO").$type<import("@tanymtor/shared").AssessmentType>(),
+  rawValue: real("raw_value"),
+  maxValue: real("max_value"),
+  source: text("source").notNull().default("manual"),
   date: date("date").notNull(),
 });
 
@@ -84,6 +89,7 @@ export const seating = pgTable("seating", {
 });
 
 export const interventions = pgTable("interventions", {
+  assessmentType: text("assessment_type").notNull().default("FO").$type<import("@tanymtor/shared").AssessmentType>(),
   id: text("id").primaryKey(),
   signalId: text("signal_id").notNull().unique(),
   studentId: text("student_id").notNull(),
@@ -96,6 +102,9 @@ export const interventions = pgTable("interventions", {
   startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
   reviewAfterWeeks: integer("review_after_weeks").notNull(),
   status: text("status").notNull(),
+  closedAt: timestamp("closed_at", { withTimezone: true }),
+  completionNote: text("completion_note"),
+  finalReview: jsonb("final_review").$type<import("@tanymtor/shared").InterventionReview>(),
 });
 
 export interface Stage {

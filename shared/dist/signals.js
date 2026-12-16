@@ -7,6 +7,7 @@ exports.buildSignalId = buildSignalId;
 exports.countConsecutiveDeclines = countConsecutiveDeclines;
 const config_1 = require("./config");
 const series_1 = require("./series");
+const calendar_1 = require("./calendar");
 const stats_1 = require("./stats");
 const text_1 = require("./text");
 exports.SIGNAL_DISCLAIMER = "Система фиксирует изменение результата, но не устанавливает его причину. Решение о причине и виде дополнительной работы принимает педагог.";
@@ -15,20 +16,25 @@ function evaluateGrades(grades, config = config_1.defaultConfig) {
     const classSeriesBySubject = (0, series_1.buildClassSeriesBySubject)(series);
     return series.map((studentSeries) => evaluateStudentSubject(studentSeries, classSeriesBySubject.get(studentSeries.subjectId), config));
 }
-function evaluateStudentSubject(series, classSeries, config = config_1.defaultConfig) {
+function evaluateStudentSubject(series, classSeries, config = config_1.defaultConfig, targetWeek) {
     const { studentId, subjectId } = series;
-    const points = series.points.filter((point) => point.gradeCount >= config.minGradesPerWeek);
+    const points = series.points.filter((point) => point.gradeCount >= config.minGradesPerWeek && (!targetWeek || point.weekStart <= targetWeek)
+        && !(0, calendar_1.isVacationWeek)(point.weekStart, config.vacations));
     const latest = points[points.length - 1];
-    if (!latest) {
+    const rareWorks = config.observationMaxAgeWeeks > 0;
+    const oldestAllowed = targetWeek && (0, calendar_1.shiftSchoolWeeksBack)(targetWeek, config.observationMaxAgeWeeks, config.vacations);
+    if (!latest || (oldestAllowed && latest.weekStart < oldestAllowed)) {
         return {
             status: "insufficient_data",
             studentId,
             subjectId,
-            weekStart: series.points[series.points.length - 1]?.weekStart ?? null,
-            note: `Недостаточно данных: за неделю нужно не менее ${config.minGradesPerWeek} оценок.`,
+            weekStart: targetWeek ?? series.points[series.points.length - 1]?.weekStart ?? null,
+            note: rareWorks
+                ? `Недостаточно данных: нет работ за последние ${(0, text_1.pluralWeeks)(config.observationMaxAgeWeeks)}.`
+                : `Недостаточно данных: минимум оценок за неделю — ${config.minGradesPerWeek}.`,
         };
     }
-    const consecutiveDeclines = countConsecutiveDeclines(points);
+    const consecutiveDeclines = countConsecutiveDeclines(points, config);
     const baselineWindow = getBaselineWindow(points, consecutiveDeclines, config);
     if (baselineWindow.length < config.minBaselineWeeks) {
         return {
@@ -36,7 +42,9 @@ function evaluateStudentSubject(series, classSeries, config = config_1.defaultCo
             studentId,
             subjectId,
             weekStart: latest.weekStart,
-            note: `Недостаточно истории: для расчёта личной нормы нужно не менее ${(0, text_1.pluralWeeks)(config.minBaselineWeeks)} наблюдений.`,
+            note: rareWorks
+                ? `Недостаточно истории: минимум предыдущих работ для личной нормы — ${config.minBaselineWeeks}.`
+                : `Недостаточно истории: для расчёта личной нормы нужно не менее ${(0, text_1.pluralWeeks)(config.minBaselineWeeks)} наблюдений.`,
         };
     }
     const baselineValues = baselineWindow.map((point) => point.average);
@@ -50,7 +58,9 @@ function evaluateStudentSubject(series, classSeries, config = config_1.defaultCo
     const adjustedMagnitude = (0, stats_1.round)(magnitude - classMagnitude);
     const previous = points[points.length - 2]?.average ?? latest.average;
     const belowPassing = latest.average < config.scale.passingThreshold;
-    const crossesThreshold = adjustedMagnitude <= -threshold;
+    // A class-wide decline still needs a teacher's attention. Class context is
+    // explanatory evidence, not grounds to hide the student's decline.
+    const crossesThreshold = magnitude <= -threshold;
     if (!crossesThreshold && !belowPassing) {
         return {
             status: "stable",
@@ -70,12 +80,14 @@ function evaluateStudentSubject(series, classSeries, config = config_1.defaultCo
     let kind = "decline";
     if (crossesThreshold) {
         reasons.push(`Средний балл снизился с ${(0, text_1.formatScore)(baseline)} до ${(0, text_1.formatScore)(latest.average)} — это больше обычного разброса результатов ученика (±${(0, text_1.formatScore)(volatility)}).`);
-        if (adjustedMagnitude <= -config.attentionSigmas * volatility) {
+        if (magnitude <= -Math.max(config.minAbsoluteDrop * 2, config.attentionSigmas * volatility)) {
             level = "attention";
         }
     }
     if (consecutiveDeclines >= 2) {
-        reasons.push(`Снижение зафиксировано ${(0, text_1.pluralWeeks)(consecutiveDeclines)} подряд.`);
+        reasons.push(rareWorks
+            ? `Результат снижается от работы к работе, снижений подряд: ${consecutiveDeclines}.`
+            : `Снижение зафиксировано ${(0, text_1.pluralWeeks)(consecutiveDeclines)} подряд.`);
         level = "attention";
     }
     if (consecutiveDeclines >= 3) {
@@ -83,12 +95,13 @@ function evaluateStudentSubject(series, classSeries, config = config_1.defaultCo
     }
     if (belowPassing) {
         reasons.push(`Текущий результат ${(0, text_1.formatScore)(latest.average)} ниже порога успешности ${(0, text_1.formatScore)(config.scale.passingThreshold)}.`);
-        level = "intervene";
+        // One failed work is a reason to look closer, not proof of a lasting problem.
+        level = rareWorks && latest.gradeCount === 1 && consecutiveDeclines < 2 ? "attention" : "intervene";
         kind = crossesThreshold ? "decline" : "below_threshold";
     }
     const classWide = classMagnitude <= -config.classWideDropThreshold;
     if (classWide) {
-        reasons.push(`За тот же период средний балл всего класса снизился на ${(0, text_1.formatScore)(Math.abs(classMagnitude))} — часть снижения может объясняться сложностью темы или формы контроля, а не индивидуальными затруднениями.`);
+        reasons.push(`За тот же период средний балл класса снизился на ${(0, text_1.formatScore)(Math.abs(classMagnitude))}. Рекомендуется проверить общую ситуацию в классе; причина по оценкам не установлена.`);
     }
     const signal = {
         id: buildSignalId(studentId, subjectId, latest.weekStart),
@@ -122,9 +135,11 @@ function evaluateStudentSubject(series, classSeries, config = config_1.defaultCo
 function buildSignalId(studentId, subjectId, weekStart) {
     return `${studentId}:${subjectId}:${weekStart}`;
 }
-function countConsecutiveDeclines(points) {
+function countConsecutiveDeclines(points, config = config_1.defaultConfig) {
     let count = 0;
     for (let i = points.length - 1; i > 0; i--) {
+        if (!config.observationMaxAgeWeeks && !(0, calendar_1.areAdjacentSchoolWeeks)(points[i - 1].weekStart, points[i].weekStart, config.vacations))
+            break;
         if (points[i].average >= points[i - 1].average)
             break;
         count++;
@@ -132,7 +147,9 @@ function countConsecutiveDeclines(points) {
     return count;
 }
 function getBaselineWindow(points, consecutiveDeclines, config) {
-    const end = points.length - Math.max(consecutiveDeclines, 1);
+    // A decline starting in the earliest observations must not prevent analysis
+    // forever. Keep at least the first history window, excluding the current week.
+    const end = Math.min(points.length - 1, Math.max(config.minBaselineWeeks, points.length - Math.max(consecutiveDeclines, 1)));
     if (end <= 0)
         return [];
     const start = Math.max(0, end - config.baselineWeeks);
