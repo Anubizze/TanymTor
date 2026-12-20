@@ -1,5 +1,4 @@
-import type { AssessmentType } from '@tanymtor/shared';
-import type { AnalysisSnapshot } from './analysis';
+import type { AssessmentType, StudentRef, StudentSubjectSeries } from './types';
 
 /** Weeks with fewer students are dropped: a tiny group would expose individual results. */
 export const MIN_GROUP_SIZE = 5;
@@ -24,9 +23,9 @@ export interface AiGroupKey { ref: string; classId: string; subjectId: string }
 
 const round = (value: number) => Math.round(value * 100) / 100;
 
-/** `keys` stays on the server and is only used to put class/subject names back into the answer. */
+/** `keys` is never sent to the model; it is only used to put class/subject names back into the answer. */
 export function prepareAiMetrics(
-  snapshot: Pick<AnalysisSnapshot, 'students' | 'series'> & { weekly: { weekStart: string } },
+  snapshot: { students: StudentRef[]; series: StudentSubjectSeries[]; weekly: { weekStart: string } },
   assessmentType: AssessmentType
 ): { input: AiMetricsInput; keys: AiGroupKey[] } {
   const classByStudent = new Map(snapshot.students.map(s => [s.id, s.classId]));

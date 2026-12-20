@@ -2,7 +2,7 @@ import { DEFAULT_STAGES, SEED_CLASSES, SEED_LESSONS, SEED_SUBJECTS } from "@/dat
 import { buildLocalDemoGrades } from "@/data/seed-grades";
 import {
   analyzeWeeklyGrades, configForType, createIntervention, EMPTY_SCHOOL_SETTINGS, parseSchoolSettings, passwordProblem,
-  parseGradeCsvReport, reviewIntervention, seriesKey,
+  parseGradeCsvReport, prepareAiMetrics, restoreGroupNames, reviewIntervention, seriesKey,
   type Grade, type Intervention, type AssessmentType, type SchoolSettings,
 } from "../../shared/src";
 import { ApiError } from "./api-error";
@@ -121,7 +121,7 @@ function analysis(room: Classroom, settings: SchoolSettings | undefined, assessm
     })));
   const report = analyzeWeeklyGrades([...lessonGrades, ...room.importedGrades].filter(g => (g.assessmentType ?? "FO") === assessmentType), students, room.subjects, configForType(assessmentType, settings));
   if (assessmentType !== "FO") for (const result of report.results) if (result.status === "signal") result.signal.id += `:${assessmentType}`;
-  return { ...report, names };
+  return { ...report, names, students };
 }
 
 interface Secrets { passwordDigest: string; currentDigest: string; temporaryPassword: string }
@@ -134,6 +134,31 @@ async function digest(email: string, password: string): Promise<string> {
 const DEMO_PASSWORDS: Record<string, string> = { "demo-teacher": "teacher123", "admin-root": "admin123" };
 function passwordMatches(user: LocalTeacher, candidateDigest: string, password: unknown): boolean {
   return user.passwordDigest ? user.passwordDigest === candidateDigest : DEMO_PASSWORDS[user.id] === password;
+}
+
+/** Only class aggregates leave the browser; class and subject names are put back into the answer here. */
+async function localAiAnalysis(token: string | null, type: AssessmentType, signal?: AbortSignal | null) {
+  const data = readDatabase();
+  const user = data.teachers.find((item) => item.id === (token ? data.sessions[token] : undefined));
+  if (!user || user.status !== "approved") throw new ApiError(401, "Сессия истекла, войдите снова");
+  const room = user.role === "teacher" ? data.classrooms[user.id] : undefined;
+  if (!room) throw new ApiError(403, "ИИ-анализ доступен учителю");
+  const snapshot = analysis(room, data.settings, type);
+  const { input, keys } = prepareAiMetrics({ students: snapshot.students, series: snapshot.series, weekly: { weekStart: snapshot.weekStart } }, type);
+  if (!input.groups.length) throw new ApiError(422, "Недостаточно данных для ИИ-анализа: нужны оценки хотя бы 5 учеников класса по одному предмету за завершённую неделю.");
+  let response: Response;
+  try {
+    response = await fetch("/api/demo-analysis", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input), signal });
+  } catch {
+    throw new ApiError(502, "Не удалось связаться с сервером. Проверьте интернет и повторите запрос.");
+  }
+  const answer = await response.json().catch(() => ({})) as { text?: string; model?: string; error?: string };
+  // 401 would log the teacher out of the browser demo, and this endpoint has no accounts.
+  if (!response.ok || !answer.text) throw new ApiError(response.ok || response.status === 401 ? 502 : response.status, answer.error ?? "Сервис ИИ временно недоступен. Попробуйте позже.");
+  const classNames = new Map(room.classes.map((item) => [item.id, item.name]));
+  const subjectNames = new Map(room.subjects.map((item) => [item.id, item.name]));
+  const labels = new Map(keys.map((key) => [key.ref, `${classNames.get(key.classId) ?? "Класс"} · ${subjectNames.get(key.subjectId) ?? "Предмет"}`]));
+  return { model: answer.model ?? "", text: restoreGroupNames(answer.text, labels) };
 }
 
 // This is a browser demo, not server authentication. Everything stays in this browser.
@@ -157,6 +182,7 @@ export async function localApi<T>(path: string, init: RequestInit = {}, token: s
   const url = new URL(path, "http://local");
   const type = String(body.assessmentType ?? url.searchParams.get("assessmentType") ?? "FO") as AssessmentType;
   if (!["FO", "SOR", "SOCH", "LESSON"].includes(type)) throw new ApiError(400, "Неизвестный тип оценивания");
+  if (url.pathname === "/api/analysis/ai" && method === "POST") return await localAiAnalysis(token, type, init.signal) as T;
   const result = dispatch(data, url.pathname, method, body, token, { passwordDigest, currentDigest, temporaryPassword }, type);
   if (method !== "GET") saveDatabase(data);
   return structuredClone(result) as T;

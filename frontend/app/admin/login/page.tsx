@@ -9,10 +9,11 @@ import {
   Loader2,
   Lock,
   Mail,
-  Shield,
   Wand2,
   AlertCircle,
 } from "lucide-react";
+import { Landscape } from "@/components/art/Landscape";
+import { Logo } from "@/components/art/Logo";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { ADMIN_CREDENTIALS, useAuthStore } from "@/store/useAuthStore";
@@ -42,11 +43,12 @@ export default function AdminLoginPage() {
   };
 
   return (
-    <div className="auth-backdrop flex min-h-screen items-center justify-center px-6 py-12">
+    <div className="relative isolate flex min-h-screen items-center justify-center px-5 py-12">
+      <Landscape time="evening" className="-z-10" />
       <div className="w-full max-w-md">
-        <p className="mb-6 flex items-center gap-2.5 text-[22px] font-semibold tracking-tight text-white"><Shield size={26} className="text-brand-300" />TanymTor</p>
+        <Logo className="mb-6 text-[22px] text-white" markClassName="h-11 w-11" />
 
-        <div className="rounded-2xl bg-white p-6 sm:p-7">
+        <div className="animate-fade-up rounded-[28px] bg-white p-6 shadow-lift sm:p-8">
           <LocalDataNotice />
           <h1 className="text-[26px] font-semibold text-slate-900">
             Вход администратора
@@ -121,7 +123,7 @@ export default function AdminLoginPage() {
           </button>}
         </div>
 
-        <p className="mt-6 text-center text-[15px] text-brand-200">
+        <p className="mt-6 text-center text-[15px] text-white">
           Учитель?{" "}
           <Link href="/login" className="font-semibold text-white hover:text-brand-200">
             Обычный вход

@@ -3,7 +3,9 @@
 import { use, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Header } from "@/components/layout/Header";
+import { Landscape, dayTime } from "@/components/art/Landscape";
+import { Avatar } from "@/components/ui/Avatar";
+import { ScoreRing } from "@/components/ui/ScoreRing";
 import { Card, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -106,11 +108,16 @@ export default function StudentDetailPage({
         Все ученики
       </Link>
 
-      <Header
-        title={student.name}
-        subtitle={`${subject.name} · средний результат ${avgPercentage}% · ${lessonData.length} ${plural(lessonData.length, "урок", "урока", "уроков")}`}
-        showContext={false}
-      />
+      <section className="relative isolate mb-6 flex flex-wrap items-center gap-x-7 gap-y-5 overflow-hidden rounded-[28px] p-6 text-white shadow-lift sm:p-8">
+        <Landscape time={dayTime()} className="-z-20" artClassName="h-full max-sm:h-[55%] sm:w-[48%] sm:[mask-image:linear-gradient(90deg,transparent,#000_40%)]" />
+        <div className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,rgb(7_38_47/0.85),rgb(7_38_47/0.6)_50%,rgb(7_38_47/0.1))] max-sm:bg-brand-950/55" />
+        <Avatar name={student.name} size="lg" className="ring-4 ring-white/25" />
+        <div className="min-w-0 flex-1 basis-44">
+          <h1 className="text-[24px] font-semibold leading-[1.15] wrap-break-word sm:text-[34px]">{student.name}</h1>
+          <p className="mt-2 text-[15px] text-white/90">{subject.name} · {lessonData.length} {plural(lessonData.length, "урок", "урока", "уроков")}</p>
+        </div>
+        <div className="flex items-center gap-4"><ScoreRing light value={lessonData.length ? avgPercentage : undefined} className="h-24 w-24 rounded-full bg-brand-950/70" /><p className="max-w-24 text-sm font-medium leading-snug text-white">средний результат</p></div>
+      </section>
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
@@ -178,7 +185,7 @@ export default function StudentDetailPage({
                           <li
                             key={stage.stageId}
                             title={`${title}: ${label}`}
-                            className={`flex h-8 w-8 items-center justify-center rounded-lg text-base font-semibold ${stage.mark === "+" ? "bg-brand-100 text-brand-800" : stage.mark === "-" ? "bg-rose-100 text-rose-800" : "bg-slate-100 text-slate-500"}`}
+                            className={`flex h-8 w-8 items-center justify-center rounded-lg text-base font-semibold ${stage.mark === "+" ? "bg-emerald-100 text-emerald-800" : stage.mark === "-" ? "bg-rose-100 text-rose-800" : "bg-slate-100 text-slate-500"}`}
                           >
                             <span aria-hidden="true">{stage.mark === "-" ? "−" : (stage.mark ?? "·")}</span>
                             <span className="sr-only">{title}: {label}</span>

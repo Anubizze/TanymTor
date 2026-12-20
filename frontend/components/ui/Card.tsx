@@ -13,7 +13,7 @@ interface CardProps {
 
 const variants: Record<CardVariant, string> = {
   default:
-    "border border-slate-200 bg-white",
+    "border border-white bg-white shadow-soft",
   glass:
     "border border-slate-200/70 bg-white/95 shadow-soft",
   spotlight:
@@ -30,7 +30,7 @@ export function Card({
   return (
     <div
       className={cn(
-        "relative rounded-2xl",
+        "relative rounded-3xl",
         variants[variant],
         padded && "p-5 sm:p-6",
         hover && "lift",

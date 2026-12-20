@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
-import { Header } from "@/components/layout/Header";
+import { ContextSwitcher } from "@/components/layout/ContextSwitcher";
+import { HomeHero } from "@/components/dashboard/HomeHero";
 import { StageStat, StatStrip } from "@/components/dashboard/StatCard";
 import { ClassTrendChart } from "@/components/dashboard/TrendChart";
 import { Card, CardHeader, CardTitle } from "@/components/ui/Card";
@@ -30,31 +30,23 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-5">
-      <Header title={firstName ? `Здравствуйте, ${firstName}` : "Здравствуйте"} />
+      <ContextSwitcher />
 
       {!classGroup.id || total === 0 ? <EmptyRoster /> : null}
 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.7fr)_minmax(320px,1fr)]">
         <div className="min-w-0 space-y-5">
-          <section className="flex flex-wrap items-end justify-between gap-x-8 gap-y-5 rounded-2xl bg-brand-700 p-5 text-white sm:p-7">
-            <div className="min-w-0 flex-1 basis-72">
-              <p className="text-[15px] text-brand-100">{activeLesson ? "Сейчас идёт урок" : "Урок не начат"}</p>
-              <h2 className="mt-1.5 text-[22px] font-semibold leading-snug wrap-break-word sm:text-[26px]">{activeLesson ? activeLesson.title : `${classGroup.name || "Класс"} · ${subject.name}`}</h2>
-              {activeLesson && (
-                <div className="mt-5 max-w-sm">
-                  <p className="mb-2 text-sm tabular-nums text-brand-100">Отмечено {markedCount} из {total}</p>
-                  <div className="h-1.5 overflow-hidden rounded-full bg-white/20"><div className="h-full rounded-full bg-white transition-[width] duration-500" style={{ width: `${total ? (markedCount / total) * 100 : 0}%` }} /></div>
-                </div>
-              )}
-            </div>
-            <Link href="/lesson" className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-[10px] bg-white px-5 sm:min-h-11 sm:w-auto text-[15px] font-medium text-brand-800 transition-colors hover:bg-brand-50">
-              {activeLesson ? "Открыть урок" : "Начать урок"}<ArrowRight size={17} />
-            </Link>
-          </section>
+          <HomeHero
+            name={firstName}
+            active={Boolean(activeLesson)}
+            title={activeLesson ? activeLesson.title : `${classGroup.name || "Класс"} · ${subject.name}`}
+            marked={markedCount}
+            total={total}
+          />
 
           <StatStrip
             items={[
-              { label: "Результат", value: current === undefined ? "—" : `${current}%`, detail: current !== undefined && previous !== undefined && <TrendIndicator trend={getTrend(current, previous)} change={current - previous} size="sm" /> },
+              { label: "Результат", value: current === undefined ? "—" : `${current}%`, ring: current, detail: current !== undefined && previous !== undefined && <TrendIndicator trend={getTrend(current, previous)} change={current - previous} size="sm" /> },
               { label: "Уроки", value: completedLessons.length },
               { label: "Ученики", value: total },
             ]}

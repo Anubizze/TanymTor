@@ -1,4 +1,5 @@
-import { serializeAiMetrics, type AiMetricsInput } from './ai-privacy';
+// Server only: reads the API key. Not exported from index.ts, so it stays out of browser bundles.
+import { serializeAiMetrics, type AiMetricsInput } from './ai-metrics';
 
 const OPENAI_ENDPOINT = 'https://api.openai.com/v1/responses';
 // Below the 30 s limit of the Next.js proxy, so the teacher sees our message, not a proxy error.
@@ -7,7 +8,7 @@ const REQUEST_TIMEOUT_MS = 25_000;
 export async function generateGradeAnalysis(input: AiMetricsInput): Promise<{ text: string; model: string }> {
   const apiKey = process.env.OPENAI_API_KEY?.trim();
   if (!apiKey || apiKey === 'replace-with-a-new-secret-key') {
-    throw Object.assign(new Error('Для ИИ-анализа задайте OPENAI_API_KEY в backend/.env.'), { status: 503 });
+    throw Object.assign(new Error('Для ИИ-анализа задайте OPENAI_API_KEY на сервере.'), { status: 503 });
   }
 
   if (input.groups.length === 0) {
@@ -52,13 +53,13 @@ export async function generateGradeAnalysis(input: AiMetricsInput): Promise<{ te
 
   if (!response.ok) {
     if (response.status === 401 || response.status === 403) {
-      throw Object.assign(new Error('OpenAI отклонил API-ключ. Проверьте OPENAI_API_KEY в backend/.env.'), { status: 503 });
+      throw Object.assign(new Error('OpenAI отклонил API-ключ. Проверьте OPENAI_API_KEY на сервере.'), { status: 503 });
     }
     if (response.status === 429) {
       throw Object.assign(new Error('Лимит запросов OpenAI исчерпан. Проверьте лимит и баланс проекта API.'), { status: 503 });
     }
     if (response.status === 400 || response.status === 404) {
-      throw Object.assign(new Error('OpenAI не принял запрос. Проверьте OPENAI_MODEL в backend/.env и доступ к этой модели.'), { status: 503 });
+      throw Object.assign(new Error('OpenAI не принял запрос. Проверьте OPENAI_MODEL на сервере и доступ к этой модели.'), { status: 503 });
     }
     throw Object.assign(new Error('Сервис ИИ временно недоступен. Попробуйте позже.'), { status: 502 });
   }

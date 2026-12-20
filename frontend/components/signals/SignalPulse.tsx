@@ -6,8 +6,10 @@ import { ArrowRight, Loader2 } from "lucide-react";
 import { api } from "@/lib/api";
 import type { Signal, SignalResult, SignalsPayload } from "@/lib/signal-types";
 import { LEVEL_LABEL } from "@/lib/signal-types";
+import { Avatar } from "@/components/ui/Avatar";
 import { Card, CardHeader, CardTitle } from "@/components/ui/Card";
 import { formatScore } from "@/lib/utils";
+import { DropChart } from "./DropChart";
 import { useAppStore } from "@/store/useAppStore";
 
 export function SignalPulse() {
@@ -42,7 +44,7 @@ export function SignalPulse() {
     <Card className="flex h-full flex-col">
       <CardHeader className="!mb-3">
         <CardTitle>Требуют внимания</CardTitle>
-        {open.length > 0 && <span className="text-[17px] font-semibold tabular-nums text-slate-900">{open.length}</span>}
+        {open.length > 0 && <span className="flex h-9 min-w-9 items-center justify-center rounded-full bg-accent-300 px-2 font-display text-[15px] font-semibold tabular-nums text-[#5a1f06]">{open.length}</span>}
       </CardHeader>
       <div className="flex flex-1 flex-col">
         {!payload && !error && <div className="flex flex-1 items-center justify-center py-12"><Loader2 size={22} className="animate-spin text-brand-500" /></div>}
@@ -53,13 +55,17 @@ export function SignalPulse() {
             {open.slice(0, 4).map((item) => (
               <li key={item.signal.id}>
                 <Link href={`/students/${item.studentId}`} className="group flex min-h-16 items-center justify-between gap-3 py-2.5">
-                  <div className="min-w-0">
+                  <Avatar name={item.studentName} size="sm" />
+                  <div className="min-w-0 flex-1">
                     <p className="truncate text-[15px] font-medium text-slate-800 group-hover:text-brand-700">{item.studentName}</p>
                     <p className="mt-0.5 text-sm text-slate-500">{LEVEL_LABEL[item.signal.level]}</p>
                   </div>
-                  <p className="shrink-0 text-[15px] tabular-nums text-slate-500" title="Личная норма → последняя неделя">
+                  <div className="shrink-0 text-right">
+                  <DropChart signal={item.signal} className="ml-auto h-11 w-24" />
+                  <p className="mt-1 text-[15px] tabular-nums text-slate-500" title="Личная норма → последняя неделя">
                     {formatScore(item.signal.baseline)} → <span className="font-semibold text-rose-700">{formatScore(item.signal.current)}</span>
                   </p>
+                  </div>
                 </Link>
               </li>
             ))}

@@ -14,11 +14,13 @@ import {
   type SignalResult,
   type SignalsPayload,
 } from "@/lib/signal-types";
+import { Avatar } from "@/components/ui/Avatar";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/Card";
 import { formatScore, plural } from "@/lib/utils";
 import { useAppStore } from "@/store/useAppStore";
+import { DropChart } from "./DropChart";
 import { WeeklyOverview, formatDate } from "./WeeklyOverview";
 import { DecisionClosure } from "./DecisionClosure";
 import { AnalysisStatus } from "./AnalysisStatus";
@@ -196,22 +198,26 @@ export function SignalsBoard() {
               return order[a.signal.level] - order[b.signal.level];
             })
             .map((item) => (
-              <Card key={item.signal.id}>
+              <Card key={item.signal.id} hover>
                 <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
-                  <div className="min-w-0 flex-1 basis-64">
+                  <div className="flex min-w-0 flex-1 basis-64 items-center gap-4">
+                    <Avatar name={item.studentName} />
+                    <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
                       <Link href={`/students/${item.studentId}`} className="text-lg font-semibold text-slate-900 hover:text-brand-700">{item.studentName}</Link>
                       <Badge variant={levelVariant(item.signal.level)}>{LEVEL_LABEL[item.signal.level]}</Badge>
                       {item.signal.classWide && <Badge>снижение у всего класса</Badge>}
                     </div>
                     <p className="mt-1 text-[15px] text-slate-500">{subjectName(item.subjectId)}</p>
+                    </div>
                   </div>
-                  <dl className="flex gap-7 tabular-nums">
-                    <div><dt className="text-[13px] text-slate-500">Обычно</dt><dd className="text-2xl font-medium leading-tight text-slate-600">{formatScore(item.signal.baseline)}</dd></div>
-                    <div><dt className="text-[13px] text-slate-500">Сейчас</dt><dd className="text-2xl font-semibold leading-tight text-rose-700">{formatScore(item.signal.current)}</dd></div>
+                  <DropChart signal={item.signal} className="h-[72px] w-40 max-sm:order-2 max-sm:h-16 max-sm:flex-1" />
+                  <dl className="flex gap-6 tabular-nums max-sm:order-1">
+                    <div><dt className="text-[13px] text-slate-500">Обычно</dt><dd className="mt-1 font-display text-2xl font-medium leading-tight text-slate-500">{formatScore(item.signal.baseline)}</dd></div>
+                    <div><dt className="text-[13px] text-slate-500">Сейчас</dt><dd className="mt-1 font-display text-2xl font-semibold leading-tight text-rose-700">{formatScore(item.signal.current)}</dd></div>
                   </dl>
                   <Button
-                    className="w-full sm:w-auto"
+                    className="w-full max-sm:order-3 sm:w-auto"
                     aria-expanded={openSignalId === item.signal.id}
                     variant={openSignalId === item.signal.id ? "secondary" : "primary"}
                     onClick={() => {
@@ -348,11 +354,11 @@ export function SignalsBoard() {
             {classItems.map(({ intervention, studentName, review }) => (
               <div
                 key={intervention.id}
-                className="rounded-xl bg-slate-50 p-4 sm:p-5"
+                className="rounded-2xl bg-slate-50 p-4 sm:p-5"
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <p className="font-semibold text-slate-900">{studentName}</p>
+                    <p className="flex items-center gap-2.5 font-semibold text-slate-900"><Avatar name={studentName} size="sm" />{studentName}</p>
                     <p className="mt-0.5 text-[13px] text-slate-500">
                       {subjectName(intervention.subjectId)} · {intervention.presumedCause}
                     </p>

@@ -1,7 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { prepareAiMetrics, serializeAiMetrics, restoreGroupNames } = require('../dist/services/ai-privacy');
-const { generateGradeAnalysis } = require('../dist/services/openai-analysis');
+const { prepareAiMetrics, serializeAiMetrics, restoreGroupNames } = require('@tanymtor/shared');
+const { generateGradeAnalysis } = require('@tanymtor/shared/openai-analysis');
 
 function fixture(size = 5, classId = 'PRIVATE-class') {
   const ids = Array.from({ length: size }, (_, i) => `PRIVATE-${classId}-${i}`);

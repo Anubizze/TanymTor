@@ -3,7 +3,8 @@
 import { useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Loader2, Shield } from "lucide-react";
+import { Loader2 } from "lucide-react";
+import { Logo } from "@/components/art/Logo";
 import { useAuthStore } from "@/store/useAuthStore";
 import { ForcedPasswordChange } from "@/components/auth/PasswordForm";
 import { LocalDataNotice } from "@/components/data/LocalDataNotice";
@@ -62,10 +63,10 @@ export default function AdminLayout({
   if (currentUser.mustChangePassword) return <ForcedPasswordChange />;
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="app-backdrop min-h-screen">
       <header className="bg-brand-950 text-white">
         <div className="mx-auto flex min-h-16 max-w-5xl items-center justify-between gap-4 px-5 sm:px-6">
-          <p className="flex items-center gap-2.5 text-lg font-semibold tracking-tight"><Shield size={22} className="text-brand-300" />TanymTor</p>
+          <Logo className="text-[17px]" markClassName="h-8 w-8" />
           <p className="truncate text-[15px] text-brand-100">{currentUser.name}</p>
         </div>
         <nav aria-label="Разделы администратора" className="mx-auto flex max-w-5xl gap-1 overflow-x-auto px-3 pb-2 sm:px-4">

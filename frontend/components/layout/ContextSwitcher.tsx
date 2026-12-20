@@ -25,7 +25,7 @@ function Picker({
   return (
     <label
       className={cn(
-        "group relative flex min-w-0 cursor-pointer items-center min-h-11 gap-2 rounded-[10px] border border-slate-200 bg-white py-2 pl-3 pr-9 transition-all hover:border-brand-300 focus-within:border-brand-500 focus-within:ring-2 focus-within:ring-brand-500/10",
+        "group relative flex min-w-0 cursor-pointer items-center min-h-11 gap-2 rounded-xl border border-white bg-white shadow-soft py-2 pl-3 pr-9 transition-all hover:border-brand-300 focus-within:border-brand-500 focus-within:ring-2 focus-within:ring-brand-500/10",
         className
       )}
     >

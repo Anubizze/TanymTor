@@ -1,0 +1,1 @@
+{"version":3,"file":"openai-analysis.d.ts","sourceRoot":"","sources":["../src/openai-analysis.ts"],"names":[],"mappings":"AACA,OAAO,EAAsB,KAAK,cAAc,EAAE,MAAM,cAAc,CAAC;AAMvE,wBAAsB,qBAAqB,CAAC,KAAK,EAAE,cAAc,GAAG,OAAO,CAAC;IAAE,IAAI,EAAE,MAAM,CAAC;IAAC,KAAK,EAAE,MAAM,CAAA;CAAE,CAAC,CAyE3G"}

@@ -3,6 +3,7 @@
 import { Header } from "@/components/layout/Header";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
+import { ScoreRing } from "@/components/ui/ScoreRing";
 import { StageStat } from "@/components/dashboard/StatCard";
 import type { StudentLessonResult } from "@/lib/types";
 import { useAppStore, useContextLessons } from "@/store/useAppStore";
@@ -45,10 +46,7 @@ export default function HistoryPage() {
                     </div>
                     <p className="mt-1 text-[15px] text-slate-500">{formatDate(lesson.date)}</p>
                   </div>
-                  <p className="shrink-0 text-right">
-                    <span className="block text-[32px] font-semibold leading-none tabular-nums text-slate-900">{lesson.classPercentage}%</span>
-                    <span className="mt-1 block text-sm text-slate-500">по классу</span>
-                  </p>
+                  <div className="shrink-0 text-center"><ScoreRing value={lesson.classPercentage} /><p className="mt-1 text-[13px] text-slate-500">по классу</p></div>
                 </div>
 
                 <div className="mt-5 grid gap-x-6 gap-y-4 sm:mt-6 sm:grid-cols-2 sm:gap-y-5 lg:grid-cols-5">

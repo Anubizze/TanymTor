@@ -31,7 +31,7 @@ export function LessonMatrix({ students, onComplete }: LessonMatrixProps) {
     <div className="md:hidden">
       <StageMarking key={activeLesson.id} lesson={activeLesson} students={students} onToggle={toggleMark} onComplete={onComplete} />
     </div>
-    <div className="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white md:block">
+    <div className="hidden overflow-hidden rounded-3xl border border-white shadow-soft bg-white md:block">
       <div className="overflow-x-auto">
         <table className="w-full min-w-[860px] border-separate border-spacing-0">
           <thead>

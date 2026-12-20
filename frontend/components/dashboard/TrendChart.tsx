@@ -64,15 +64,15 @@ export function ClassTrendChart({ lessons }: ClassTrendChartProps) {
             <AreaChart data={data} margin={{ top: 6, right: 12, bottom: 4, left: 0 }}>
               <defs>
                 <linearGradient id="areaFill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#53a98b" stopOpacity={0.2} />
-                  <stop offset="60%" stopColor="#53a98b" stopOpacity={0.07} />
-                  <stop offset="100%" stopColor="#53a98b" stopOpacity={0} />
+                  <stop offset="0%" stopColor="#2fa5bb" stopOpacity={0.42} />
+                  <stop offset="60%" stopColor="#2fa5bb" stopOpacity={0.14} />
+                  <stop offset="100%" stopColor="#2fa5bb" stopOpacity={0} />
                 </linearGradient>
               </defs>
-              <CartesianGrid stroke="#dde4e0" vertical={false} />
+              <CartesianGrid stroke="#e1e9eb" vertical={false} />
               <XAxis
                 dataKey="name"
-                tick={{ fontSize: 13, fill: "#5b6a64" }}
+                tick={{ fontSize: 13, fill: "#546970" }}
                 axisLine={false}
                 tickLine={false}
                 interval="preserveStartEnd"
@@ -81,14 +81,14 @@ export function ClassTrendChart({ lessons }: ClassTrendChartProps) {
               />
               <YAxis
                 domain={[0, 100]}
-                tick={{ fontSize: 13, fill: "#5b6a64" }}
+                tick={{ fontSize: 13, fill: "#546970" }}
                 axisLine={false}
                 tickLine={false}
                 tickFormatter={(v) => `${v}%`}
                 width={46}
               />
               <Tooltip
-                cursor={{ stroke: "#bcdfd0", strokeWidth: 2 }}
+                cursor={{ stroke: "#a8dde7", strokeWidth: 2 }}
                 contentStyle={tooltipStyle}
                 formatter={(value: number) => [`${value}%`, "Результат"]}
                 labelFormatter={(label, payload) => {
@@ -97,16 +97,16 @@ export function ClassTrendChart({ lessons }: ClassTrendChartProps) {
                 }}
               />
               <Area
-                type="linear"
+                type="monotone"
                 dataKey="result"
-                stroke="#20735b"
-                strokeWidth={2.5}
+                stroke="#076e86"
+                strokeWidth={3.5}
                 fill="url(#areaFill)"
-                dot={{ r: 3, fill: "#ffffff", stroke: "#2c8b6e", strokeWidth: 2 }}
+                dot={{ r: 3, fill: "#ffffff", stroke: "#0b86a0", strokeWidth: 2 }}
                 activeDot={{
                   r: 6,
                   fill: "#ffffff",
-                  stroke: "#20735b",
+                  stroke: "#076e86",
                   strokeWidth: 3,
                 }}
               />
@@ -136,10 +136,10 @@ export function StudentTrendChart({ data, studentName }: StudentTrendChartProps)
     <div className="h-48">
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={data} margin={{ top: 6, right: 12, bottom: 4, left: 0 }}>
-          <CartesianGrid stroke="#dde4e0" vertical={false} />
+          <CartesianGrid stroke="#e1e9eb" vertical={false} />
           <XAxis
             dataKey="name"
-            tick={{ fontSize: 13, fill: "#5b6a64" }}
+            tick={{ fontSize: 13, fill: "#546970" }}
             axisLine={false}
             tickLine={false}
             interval="preserveStartEnd"
@@ -148,24 +148,24 @@ export function StudentTrendChart({ data, studentName }: StudentTrendChartProps)
           />
           <YAxis
             domain={[0, 100]}
-            tick={{ fontSize: 13, fill: "#5b6a64" }}
+            tick={{ fontSize: 13, fill: "#546970" }}
             axisLine={false}
             tickLine={false}
             tickFormatter={(v) => `${v}%`}
             width={46}
           />
           <Tooltip
-            cursor={{ stroke: "#bcdfd0", strokeWidth: 2 }}
+            cursor={{ stroke: "#a8dde7", strokeWidth: 2 }}
             contentStyle={tooltipStyle}
             formatter={(value: number) => [`${value}%`, studentName]}
           />
           <Line
-            type="linear"
+            type="monotone"
             dataKey="result"
-            stroke="#20735b"
-            strokeWidth={2.5}
-            dot={{ r: 3.5, fill: "#ffffff", stroke: "#2c8b6e", strokeWidth: 2 }}
-            activeDot={{ r: 6, fill: "#ffffff", stroke: "#20735b", strokeWidth: 3 }}
+            stroke="#076e86"
+            strokeWidth={3.5}
+            dot={{ r: 3.5, fill: "#ffffff", stroke: "#0b86a0", strokeWidth: 2 }}
+            activeDot={{ r: 6, fill: "#ffffff", stroke: "#076e86", strokeWidth: 3 }}
           />
         </LineChart>
       </ResponsiveContainer>

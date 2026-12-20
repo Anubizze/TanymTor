@@ -8,6 +8,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./openai-analysis": {
+      "types": "./dist/openai-analysis.d.ts",
+      "default": "./dist/openai-analysis.js"
     }
   },
   "files": [

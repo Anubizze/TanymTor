@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { AlertCircle, LoaderCircle, Sparkles } from "lucide-react";
 import { api } from "@/lib/api";
-import { LOCAL_DATA_MODE } from "@/lib/data-mode";
 import { Card, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 
@@ -60,20 +59,15 @@ export function GradeAIAnalysis() {
           <option value="SOCH">СОЧ</option>
           <option value="LESSON">Оценки за урок</option>
         </select>
-        <Button onClick={() => void generate()} disabled={loading || LOCAL_DATA_MODE}>
+        <Button onClick={() => void generate()} disabled={loading}>
           {loading ? <LoaderCircle size={16} className="animate-spin" /> : <Sparkles size={16} />}
-          {loading ? "Анализирую…" : LOCAL_DATA_MODE ? "Нужен серверный режим" : analysis ? "Обновить анализ" : "Сформировать анализ"}
+          {loading ? "Анализирую…" : analysis ? "Обновить анализ" : "Сформировать анализ"}
         </Button>
       </div>
 
       <p className="mt-4 max-w-3xl text-sm leading-relaxed text-slate-500">
         В OpenAI отправляются только сводные недельные показатели класса (от 5 учеников): без имён, результатов отдельных учеников, точных дат и комментариев. ИИ может ошибаться; выводы нужно сверять с контекстом урока.
       </p>
-      {LOCAL_DATA_MODE && (
-        <p className="mt-2 text-sm text-amber-800">
-          Для ИИ включите серверный режим: задайте NEXT_PUBLIC_DATA_MODE=api в frontend/.env.local и запустите backend.
-        </p>
-      )}
 
       {error && (
         <div role="alert" className="mt-4 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">

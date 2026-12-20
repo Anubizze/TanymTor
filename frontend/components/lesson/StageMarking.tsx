@@ -91,7 +91,7 @@ export function StageMarking({ lesson, students, onToggle, onComplete }: StageMa
                 <div className="mt-1.5 flex h-3.5 items-center gap-1">
                   {lesson.stages.map((item) => {
                     const value = markOf(item.id);
-                    return <span key={item.id} aria-hidden="true" className={cn("h-1.5 w-3.5 rounded-full", value === "+" ? "bg-brand-500" : value === "-" ? "bg-rose-400" : "bg-slate-200")} />;
+                    return <span key={item.id} aria-hidden="true" className={cn("h-1.5 w-3.5 rounded-full", value === "+" ? "bg-emerald-500" : value === "-" ? "bg-rose-400" : "bg-slate-200")} />;
                   })}
                   {marked && <span className="ml-1.5 text-[13px] leading-none tabular-nums text-slate-500">{result?.percentage}%</span>}
                 </div>

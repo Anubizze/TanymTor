@@ -62,7 +62,7 @@ export function LoginForm() {
         </p>
       </div>
 
-      <div className="lg:rounded-2xl lg:border lg:border-slate-200 lg:bg-white lg:p-7">
+      <div className="lg:pt-1">
         <form onSubmit={handleSubmit} className="space-y-4">
           <Input
             label="Email"

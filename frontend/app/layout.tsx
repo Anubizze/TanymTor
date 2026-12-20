@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 // Golos Text is drawn for Cyrillic, including the Kazakh letters. The package ships
 // the font files, so neither the build nor the browser depends on Google Fonts.
 import "@fontsource-variable/golos-text";
+import "@fontsource-variable/unbounded";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -11,7 +12,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0a2721",
+  themeColor: "#07262f",
   viewportFit: "cover",
 };
 

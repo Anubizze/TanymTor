@@ -78,7 +78,7 @@ export function SeatingMatrix({
   const seatedAverage = mean(seatedScores);
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+    <div className="overflow-hidden rounded-3xl border border-white shadow-soft bg-white">
       <div className="bg-brand-900 px-4 py-2.5 text-center">
         <p className="text-sm font-medium text-brand-100">
           Доска

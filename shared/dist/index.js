@@ -25,3 +25,4 @@ __exportStar(require("./signals"), exports);
 __exportStar(require("./interventions"), exports);
 __exportStar(require("./grade-csv"), exports);
 __exportStar(require("./weekly-analysis"), exports);
+__exportStar(require("./ai-metrics"), exports);

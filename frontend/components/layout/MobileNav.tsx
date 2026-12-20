@@ -3,7 +3,8 @@
 import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronRight, GraduationCap, KeyRound, LogOut, Menu, X } from "lucide-react";
+import { ChevronRight, KeyRound, LogOut, Menu, X } from "lucide-react";
+import { Logo } from "@/components/art/Logo";
 import { cn } from "@/lib/utils";
 import { isActivePath, navItems } from "./nav";
 
@@ -38,10 +39,10 @@ export function MobileNav({ openSignals, lessonActive, userName, school, onLogou
   return (
     <div className="lg:hidden">
       <div className="bg-brand-950 px-4 pt-[env(safe-area-inset-top)] text-white sm:px-7">
-        <Link href="/" className="inline-flex h-14 items-center gap-2.5 text-lg font-semibold tracking-tight"><GraduationCap className="text-brand-300" size={25} />TanymTor</Link>
+        <Link href="/" className="inline-flex h-15 items-center"><Logo className="text-[17px]" markClassName="h-8 w-8" /></Link>
       </div>
 
-      <nav aria-label="Основная навигация" className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)]">
+      <nav aria-label="Основная навигация" className="fixed inset-x-0 bottom-0 z-30 rounded-t-3xl bg-white shadow-[0_-10px_30px_-12px_rgb(7_38_47/0.25)] pb-[env(safe-area-inset-bottom)]">
         <div className="mx-auto grid h-16 max-w-lg grid-cols-5 px-1">
           {tabs.map(({ href, short, icon: Icon }) => {
             const active = isActivePath(pathname, href);
@@ -49,7 +50,7 @@ export function MobileNav({ openSignals, lessonActive, userName, school, onLogou
               <Link key={href} href={href} aria-current={active ? "page" : undefined} className={tabClass(active)}>
                 <span className={pillClass(active)}>
                   <Icon size={21} strokeWidth={1.9} />
-                  {href === "/signals" && openSignals > 0 && <span className="absolute -top-1 left-1/2 ml-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-amber-300 px-1 text-[11px] font-semibold tabular-nums text-amber-950 ring-2 ring-white">{openSignals}</span>}
+                  {href === "/signals" && openSignals > 0 && <span className="absolute -top-1 left-1/2 ml-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-accent-300 px-1 text-[11px] font-semibold tabular-nums text-[#5a1f06] ring-2 ring-white">{openSignals}</span>}
                   {href === "/lesson" && lessonActive && <span className="absolute left-1/2 top-0 ml-2 h-2.5 w-2.5 rounded-full bg-brand-400 ring-2 ring-white"><span className="sr-only">идёт</span></span>}
                 </span>
                 {short}

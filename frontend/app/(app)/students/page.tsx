@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Header } from "@/components/layout/Header";
+import { Avatar } from "@/components/ui/Avatar";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { ProgressBar, TrendIndicator } from "@/components/ui/ProgressBar";
@@ -57,18 +58,21 @@ export default function StudentsPage() {
       {showSetup && <div className="mb-5"><ClassSetup /></div>}
 
       {students.length > 0 && (
-        <Card padded={false}>
+        <Card padded={false} className="overflow-hidden">
           <div className="hidden grid-cols-[minmax(0,1fr)_100px_190px_100px_44px] gap-4 border-b border-slate-200 px-6 py-3 text-sm text-slate-500 md:grid">
             <span>Имя</span><span>Среднее</span><span>Последний урок</span><span>Изменение</span><span />
           </div>
           <ul className="divide-y divide-slate-100">
             {students.map((student) => (
               <li key={student.id} className="relative grid min-h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-3 active:bg-slate-50 transition-colors hover:bg-slate-50 md:grid-cols-[minmax(0,1fr)_100px_190px_100px_44px] md:gap-4 md:px-6 md:py-2.5">
-                <div className="min-w-0">
+                <div className="flex min-w-0 items-center gap-3.5">
+                  <Avatar name={student.name} />
+                  <div className="min-w-0">
                   <Link href={`/students/${student.id}`} className="block truncate text-[15px] font-medium text-slate-900 after:absolute after:inset-0">{student.name}</Link>
                   <div className="mt-0.5 flex items-center gap-2 text-sm text-slate-500">
                     {student.lessonsCount ? `${student.lessonsCount} ${plural(student.lessonsCount, "урок", "урока", "уроков")}` : "Ещё нет отметок"}
                     {student.current !== undefined && student.previous !== undefined && <span className="md:hidden"><TrendIndicator trend={getTrend(student.current, student.previous)} change={student.current - student.previous} size="sm" /></span>}
+                  </div>
                   </div>
                 </div>
                 <span className="hidden text-[15px] tabular-nums text-slate-700 md:block">{student.average === null ? "—" : `${student.average}%`}</span>

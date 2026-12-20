@@ -4,61 +4,58 @@
   --font-sans: "Golos Text Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
     sans-serif;
 
-  --color-brand-50: #eff8f5;
-  --color-brand-100: #ddefe7;
-  --color-brand-200: #bcdfd0;
-  --color-brand-300: #8ac6ae;
-  --color-brand-400: #53a98b;
-  --color-brand-500: #2c8b6e;
-  --color-brand-600: #20735b;
-  --color-brand-700: #1d5c4b;
-  --color-brand-800: #1a4a3e;
-  --color-brand-900: #173e35;
-  --color-brand-950: #0a2721;
+  --font-display: "Unbounded Variable", "Golos Text Variable", ui-sans-serif, system-ui, sans-serif;
 
-  /* Neutrals carry a trace of the brand green, so greys and greens read as one family. */
-  --color-slate-50: #f6f8f7;
-  --color-slate-100: #edf1ef;
-  --color-slate-200: #dde4e0;
-  --color-slate-300: #c3cdc8;
-  --color-slate-400: #8b9a93;
-  --color-slate-500: #5b6a64;
-  --color-slate-600: #45534d;
-  --color-slate-700: #333f3a;
-  --color-slate-800: #212b27;
-  --color-slate-900: #131b18;
-  --color-slate-950: #0a100e;
+  /* Mountain lake: the main colour. */
+  --color-brand-50: #ecf8fa;
+  --color-brand-100: #d2eef3;
+  --color-brand-200: #a8dde7;
+  --color-brand-300: #6ec5d5;
+  --color-brand-400: #2fa5bb;
+  --color-brand-500: #0b86a0;
+  --color-brand-600: #076e86;
+  --color-brand-700: #0a586c;
+  --color-brand-800: #0d4758;
+  --color-brand-900: #0d3a49;
+  --color-brand-950: #07262f;
 
-  /* "Success" is the brand green: one green in the product, not two. */
-  --color-emerald-50: #eff8f5;
-  --color-emerald-100: #ddefe7;
-  --color-emerald-200: #bcdfd0;
-  --color-emerald-300: #8ac6ae;
-  --color-emerald-400: #53a98b;
-  --color-emerald-500: #2c8b6e;
-  --color-emerald-600: #20735b;
-  --color-emerald-700: #1d5c4b;
-  --color-emerald-800: #1a4a3e;
-  --color-emerald-900: #173e35;
-  --color-emerald-950: #0a2721;
+  /* Neutrals carry a trace of the lake colour, so greys and blues read as one family. */
+  --color-slate-50: #f4f8f8;
+  --color-slate-100: #e9f0f1;
+  --color-slate-200: #d9e3e5;
+  --color-slate-300: #bccbcf;
+  --color-slate-400: #82959b;
+  --color-slate-500: #546970;
+  --color-slate-600: #3f5359;
+  --color-slate-700: #2d3f45;
+  --color-slate-800: #1c2c31;
+  --color-slate-900: #0f1d21;
+  --color-slate-950: #081215;
 
-  --color-accent-300: #a9d9ce;
-  --color-accent-400: #73b9a9;
-  --color-accent-500: #469984;
-  --color-accent-600: #287d68;
+  /* Success: spring green, apart from the lake colour. */
+  --color-emerald-50: #effaf0;
+  --color-emerald-100: #d9f2dc;
+  --color-emerald-200: #b4e4bb;
+  --color-emerald-300: #82cf8f;
+  --color-emerald-400: #4cb262;
+  --color-emerald-500: #2c9646;
+  --color-emerald-600: #1f7a37;
+  --color-emerald-700: #1b612f;
+  --color-emerald-800: #194d28;
+  --color-emerald-900: #164023;
+  --color-emerald-950: #072311;
 
-  --color-ink-600: #2f3854;
-  --color-ink-700: #232a42;
-  --color-ink-800: #161c2f;
-  --color-ink-900: #153b34;
-  --color-ink-950: #102d28;
+  /* Dawn apricot: one accent, used sparingly. */
+  --color-accent-100: #ffeadc;
+  --color-accent-200: #ffd2b5;
+  --color-accent-300: #ffb489;
+  --color-accent-400: #ff935c;
+  --color-accent-500: #f4713a;
+  --color-accent-600: #cf5220;
 
-  --shadow-soft: 0 1px 2px 0 rgb(15 23 42 / 0.04),
-    0 4px 14px -4px rgb(15 23 42 / 0.08);
-  --shadow-lift: 0 2px 4px -2px rgb(15 23 42 / 0.06),
-    0 14px 30px -10px rgb(15 23 42 / 0.16);
-  --shadow-glow: 0 6px 16px -6px rgb(32 115 91 / 0.25);
-  --shadow-glow-emerald: 0 10px 26px -10px rgb(16 185 129 / 0.55);
+  --shadow-soft: 0 1px 2px rgb(7 38 47 / 0.04), 0 10px 30px -12px rgb(7 38 47 / 0.14);
+  --shadow-lift: 0 2px 6px -2px rgb(7 38 47 / 0.08), 0 24px 44px -18px rgb(7 38 47 / 0.28);
+  --shadow-glow: 0 10px 22px -10px rgb(7 110 134 / 0.6);
 
   --animate-fade-up: fade-up 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
   --animate-fade-in: fade-in 0.45s ease-out both;
@@ -100,6 +97,7 @@
 @layer base {
   body {
     @apply bg-slate-50 text-slate-900 antialiased;
+    overflow-x: clip;
   }
 
   button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
@@ -114,15 +112,36 @@
     letter-spacing: -0.012em;
     text-wrap: balance;
   }
+  h1 { font-family: var(--font-display); letter-spacing: -0.03em; }
 }
 
+/* First light over the top of every page. */
 .app-backdrop {
-  background: var(--color-slate-50);
+  background:
+    linear-gradient(180deg, rgb(244 248 248 / 0) 0, var(--color-slate-50) 460px),
+    linear-gradient(100deg, #c5e8ee 0%, #e4f1ee 48%, #ffe1cb 100%);
 }
 
 .auth-backdrop {
   background: var(--color-brand-950);
 }
+
+/* Pages and drawings arrive once, with transforms and opacity only. */
+.page-enter > * > * { animation: rise 0.6s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+.page-enter > * > :nth-child(2) { animation-delay: 60ms; }
+.page-enter > * > :nth-child(3) { animation-delay: 120ms; }
+.page-enter > * > :nth-child(n + 4) { animation-delay: 180ms; }
+@keyframes rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+.sunrise { animation: sunrise 1.8s cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes sunrise { from { opacity: 0; transform: translateY(120px); } to { opacity: 1; transform: none; } }
+.drift { animation: drift 48s ease-in-out infinite alternate; }
+@keyframes drift { to { transform: translateX(-90px); } }
+.glide { animation: glide 22s ease-in-out infinite alternate; }
+@keyframes glide { to { transform: translate(110px, -22px); } }
+.ring-draw { animation: ring-draw 1.1s cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes ring-draw { from { stroke-dasharray: 0 var(--ring); } }
+.line-draw { stroke-dasharray: 1; animation: line-draw 1s ease-out both; }
+@keyframes line-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 
 .lift {
   transition:
@@ -131,7 +150,7 @@
 }
 
 .lift:hover {
-  transform: translateY(-2px);
+  transform: translateY(-3px);
   box-shadow: var(--shadow-lift);
 }
 
@@ -194,4 +213,9 @@ html:has(dialog.sheet[open]) { overflow: hidden; }
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* Paper and responsive switches must never catch a page halfway through its entrance. */
+@media print {
+  *, ::before, ::after { animation: none !important; }
 }

@@ -61,7 +61,7 @@ export function TrendIndicator({
 }: TrendIndicatorProps) {
   const iconSize = size === "sm" ? 13 : 15;
   const base =
-    "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[13px] font-medium tabular-nums";
+    "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[13px] font-medium tabular-nums";
 
   if (trend === "up") {
     return (

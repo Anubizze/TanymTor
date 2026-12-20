@@ -22,12 +22,12 @@ export function MarkButton({ mark, active, large = false, onClick }: MarkButtonP
       aria-label={isPlus ? "Справился" : "Не справился"}
       title={isPlus ? "Справился" : "Не справился"}
       className={cn(
-        "ring-focus flex touch-manipulation items-center justify-center border transition-colors duration-150 active:scale-95",
+        "ring-focus flex touch-manipulation items-center justify-center border transition-all duration-150 active:scale-90",
         large ? "h-12 w-13 rounded-xl" : "h-10 w-10 rounded-[10px]",
         active
           ? isPlus
-            ? "border-brand-600 bg-brand-600 text-white"
-            : "border-rose-600 bg-rose-600 text-white"
+            ? "animate-pop border-emerald-500 bg-emerald-500 text-white"
+            : "animate-pop border-rose-500 bg-rose-500 text-white"
           : isPlus
             ? "border-slate-200 bg-white text-slate-500 hover:border-brand-400 hover:bg-brand-50 hover:text-brand-700"
             : "border-slate-200 bg-white text-slate-500 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700"

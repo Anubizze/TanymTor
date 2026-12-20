@@ -2,8 +2,8 @@ import { Router } from 'express';
 import { pool } from '../db/client';
 import type { AuthedRequest } from '../middleware/auth';
 import { loadAnalysis, parseAssessmentType } from '../services/analysis';
-import { AI_PRIVACY_POLICY, prepareAiMetrics, restoreGroupNames } from '../services/ai-privacy';
-import { generateGradeAnalysis } from '../services/openai-analysis';
+import { AI_PRIVACY_POLICY, prepareAiMetrics, restoreGroupNames } from '@tanymtor/shared';
+import { generateGradeAnalysis } from '@tanymtor/shared/openai-analysis';
 import { schedulerState } from '../services/weekly-jobs';
 import { withdrawnStudentIds } from './privacy';
 

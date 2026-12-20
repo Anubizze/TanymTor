@@ -1,17 +1,21 @@
 import { ProgressBar } from "@/components/ui/ProgressBar";
+import { ScoreRing } from "@/components/ui/ScoreRing";
 import type { ReactNode } from "react";
 
 /** Key figures of the class in one ruled strip. */
-export function StatStrip({ items }: { items: { label: string; value: string | number; detail?: ReactNode }[] }) {
+export function StatStrip({ items }: { items: { label: string; value: string | number; ring?: number; detail?: ReactNode }[] }) {
   return (
-    <dl className="grid grid-cols-3 divide-x divide-slate-200 rounded-2xl border border-slate-200 bg-white">
+    <dl className="grid grid-cols-[1.35fr_1fr_1fr] divide-x divide-slate-100 rounded-3xl bg-white shadow-soft sm:grid-cols-[1.6fr_1fr_1fr]">
       {items.map((item) => (
-        <div key={item.label} className="flex min-w-0 flex-col px-4 py-4 sm:px-6 sm:py-5">
-          <dt className="text-sm text-slate-500">{item.label}</dt>
-          <dd className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1.5 pt-1.5">
-            <span className="text-[28px] font-semibold leading-none tabular-nums text-slate-900 sm:text-[32px]">{item.value}</span>
-            {item.detail}
-          </dd>
+        <div key={item.label} className="flex min-w-0 items-center gap-5 px-4 py-4 sm:px-6 sm:py-5">
+          {item.ring !== undefined && <ScoreRing value={item.ring} className="max-sm:hidden" />}
+          <div className="min-w-0">
+            <dt className="text-sm text-slate-500">{item.label}</dt>
+            <dd className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 pt-1.5">
+              <span className={`font-display text-[24px] font-semibold leading-none tabular-nums text-slate-900 sm:text-[32px] ${item.ring !== undefined ? "sm:hidden" : ""}`}>{item.value}</span>
+              {item.detail}
+            </dd>
+          </div>
         </div>
       ))}
     </dl>

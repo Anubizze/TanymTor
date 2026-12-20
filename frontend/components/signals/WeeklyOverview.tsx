@@ -48,7 +48,7 @@ export function WeeklyOverview({ payload, results }: { payload: SignalsPayload; 
             </div>
             <div className="shrink-0 text-right tabular-nums">
               <p className="text-lg font-semibold leading-tight text-slate-900"><span className="sr-only">{rareWorks ? "Последняя работа: " : "Эта неделя: "}</span>{formatScore(result.current)}</p>
-              <p className="mt-0.5 text-[13px] text-slate-500">было {formatScore(result.previous)}{result.change != null && result.change !== 0 && <span className={`ml-1.5 font-medium ${result.change > 0 ? "text-brand-600" : "text-rose-700"}`}>{result.change > 0 ? "+" : ""}{formatScore(result.change)}</span>}</p>
+              <p className="mt-0.5 text-[13px] text-slate-500">было {formatScore(result.previous)}{result.change != null && result.change !== 0 && <span className={`ml-1.5 font-medium ${result.change > 0 ? "text-emerald-700" : "text-rose-700"}`}>{result.change > 0 ? "+" : ""}{formatScore(result.change)}</span>}</p>
             </div>
           </li>
         ))}
@@ -65,7 +65,7 @@ export function WeeklyOverview({ payload, results }: { payload: SignalsPayload; 
                 <td className="min-w-48 font-medium text-slate-700">{result.studentName}</td>
                 <td className="tabular-nums text-slate-500">{formatScore(result.previous)}</td>
                 <td className="tabular-nums"><span className="font-semibold text-slate-700">{formatScore(result.current)}</span><span className="ml-2 whitespace-nowrap text-[13px] text-slate-500">{result.gradeCount} {plural(result.gradeCount, "оценка", "оценки", "оценок")}</span></td>
-                <td className="tabular-nums"><span className={`inline-flex items-center gap-1 font-medium ${result.change == null || result.change === 0 ? "text-slate-500" : result.change > 0 ? "text-brand-600" : "text-rose-700"}`}>{result.change != null && result.change !== 0 && (result.change > 0 ? <ArrowUpRight size={12} /> : <ArrowDownRight size={12} />)}{result.change == null ? "—" : `${result.change > 0 ? "+" : ""}${formatScore(result.change)}`}</span></td>
+                <td className="tabular-nums"><span className={`inline-flex items-center gap-1 font-medium ${result.change == null || result.change === 0 ? "text-slate-500" : result.change > 0 ? "text-emerald-700" : "text-rose-700"}`}>{result.change != null && result.change !== 0 && (result.change > 0 ? <ArrowUpRight size={12} /> : <ArrowDownRight size={12} />)}{result.change == null ? "—" : `${result.change > 0 ? "+" : ""}${formatScore(result.change)}`}</span></td>
                 <td className="whitespace-nowrap" title={result.note ?? result.signal?.message}>
                   <StatusBadge result={result} />
                 </td>
