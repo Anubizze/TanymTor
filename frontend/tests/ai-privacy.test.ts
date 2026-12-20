@@ -40,6 +40,11 @@ test('teacher sees restored names and stage labels; analysis makes no network re
     assert.doesNotMatch(JSON.stringify(result), /REF_[a-f0-9]{32}/);
   } finally { globalThis.fetch = original; }
 });
+test('a lesson in progress does not affect the analysis', () => {
+  const active = { ...lessons[1], id: 'active', date: '2026-10-03', isActive: true };
+  const strip = (value: ReturnType<typeof generateAIAnalysis>) => ({ ...value, generatedAt: '' });
+  assert.deepEqual(strip(generateAIAnalysis(group, [...lessons, active])), strip(generateAIAnalysis(group, lessons)));
+});
 test('lesson analyser rejects invalid metrics and excludes another class', () => {
   assert.throws(() => prepareLessonAnalysis(group, [{ ...lessons[0], classPercentage: NaN }]), /Некорректные/);
   assert.equal(prepareLessonAnalysis(group, [{ ...lessons[0], classId: 'OTHER' }]).input.lessons.length, 0);

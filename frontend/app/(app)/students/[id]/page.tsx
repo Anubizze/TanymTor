@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { StudentTrendChart } from "@/components/dashboard/TrendChart";
-import { useAppStore, useContextLessons } from "@/store/useAppStore";
+import { useAppStore, useCompletedLessons } from "@/store/useAppStore";
 import { formatDate, formatShortDate } from "@/lib/calculations";
 import { plural } from "@/lib/utils";
 import { ArrowLeft, Trash2 } from "lucide-react";
@@ -24,7 +24,7 @@ export default function StudentDetailPage({
   const { id } = use(params);
   const classGroup = useAppStore((s) => s.getClassGroup());
   const subject = useAppStore((s) => s.getSubject());
-  const lessons = useContextLessons();
+  const lessons = useCompletedLessons();
   const removeStudent = useAppStore((s) => s.removeStudent);
   const router = useRouter();
   const [removing, setRemoving] = useState(false);

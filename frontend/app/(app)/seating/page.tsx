@@ -12,14 +12,14 @@ import { Header } from "@/components/layout/Header";
 import { Button } from "@/components/ui/Button";
 import { SEATS_PER_DESK, heatBand, shortName } from "@/lib/seating";
 import { cn, plural } from "@/lib/utils";
-import { useAppStore, useContextLessons, useSeating } from "@/store/useAppStore";
+import { useAppStore, useCompletedLessons, useSeating } from "@/store/useAppStore";
 
 const MAX_ROWS = 8;
 const MAX_COLUMNS = 5;
 
 export default function SeatingPage() {
   const classGroup = useAppStore((s) => s.getClassGroup());
-  const lessons = useContextLessons();
+  const lessons = useCompletedLessons();
   const layout = useSeating();
 
   const assignSeat = useAppStore((s) => s.assignSeat);

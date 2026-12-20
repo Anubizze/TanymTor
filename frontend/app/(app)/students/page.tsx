@@ -8,14 +8,14 @@ import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { ProgressBar, TrendIndicator } from "@/components/ui/ProgressBar";
 import { ClassSetup } from "@/components/roster/ClassSetup";
-import { useAppStore, useContextLessons } from "@/store/useAppStore";
+import { useAppStore, useCompletedLessons } from "@/store/useAppStore";
 import { getTrend } from "@/lib/calculations";
 import { plural } from "@/lib/utils";
 import { Plus, Trash2, X } from "lucide-react";
 
 export default function StudentsPage() {
   const classGroup = useAppStore((s) => s.getClassGroup());
-  const lessons = useContextLessons();
+  const lessons = useCompletedLessons();
   const removeStudent = useAppStore((s) => s.removeStudent);
 
   const [setupOpen, setSetupOpen] = useState(false);

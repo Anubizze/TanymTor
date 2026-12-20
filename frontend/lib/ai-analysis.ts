@@ -23,14 +23,9 @@ function analyzeMetrics(classGroup: ClassGroup, lessons: Lesson[]): AIAnalysis {
     .filter((l) => !l.isActive && l.studentResults.some((r) => r.plusCount + r.minusCount > 0))
     .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
-  const activeLesson = lessons.find((l) => l.isActive);
-  const allLessons = activeLesson
-    ? [activeLesson, ...completedLessons]
-    : completedLessons;
-
-  const studentDifficulties = analyzeStudentDifficulties(classGroup, allLessons);
-  const commonDifficulties = analyzeCommonDifficulties(classGroup, allLessons);
-  const { trend, change } = analyzeClassTrend(allLessons);
+  const studentDifficulties = analyzeStudentDifficulties(classGroup, completedLessons);
+  const commonDifficulties = analyzeCommonDifficulties(classGroup, completedLessons);
+  const { trend, change } = analyzeClassTrend(completedLessons);
   const recommendations = buildRecommendations(
     studentDifficulties,
     commonDifficulties,

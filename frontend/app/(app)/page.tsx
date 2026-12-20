@@ -22,8 +22,8 @@ export default function DashboardPage() {
   const completedLessons = lessons.filter((lesson) => !lesson.isActive).sort((a, b) => b.date.localeCompare(a.date));
   const total = classGroup.students.length;
   const markedCount = activeLesson?.studentResults.filter((result) => result.plusCount + result.minusCount > 0).length ?? 0;
-  // The lesson in progress counts only once someone is marked; otherwise compare the last two lessons.
-  const scored = activeLesson && markedCount > 0 ? [activeLesson, ...completedLessons] : completedLessons;
+  // The lesson in progress counts only after it is completed; lessons without marks have no result.
+  const scored = completedLessons.filter((lesson) => lesson.studentResults.some((result) => result.plusCount + result.minusCount > 0));
   const current = scored[0]?.classPercentage;
   const previous = scored[1]?.classPercentage;
   const firstName = currentUser?.name.split(" ")[0];

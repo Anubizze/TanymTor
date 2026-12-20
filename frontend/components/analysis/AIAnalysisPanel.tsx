@@ -6,13 +6,13 @@ import { Card, CardHeader, CardTitle } from "@/components/ui/Card";
 import { TrendIndicator } from "@/components/ui/ProgressBar";
 import { generateAIAnalysis } from "@/lib/ai-analysis";
 import { plural } from "@/lib/utils";
-import { useAppStore, useContextLessons } from "@/store/useAppStore";
+import { useAppStore, useCompletedLessons } from "@/store/useAppStore";
 
 const COLLAPSED_COUNT = 6;
 
 export function AIAnalysisPanel() {
   const classGroup = useAppStore((s) => s.getClassGroup());
-  const lessons = useContextLessons();
+  const lessons = useCompletedLessons();
   const [expanded, setExpanded] = useState(false);
 
   const analysis = useMemo(

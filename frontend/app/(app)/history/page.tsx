@@ -2,24 +2,22 @@
 
 import { Header } from "@/components/layout/Header";
 import { Card } from "@/components/ui/Card";
-import { Badge } from "@/components/ui/Badge";
 import { ScoreRing } from "@/components/ui/ScoreRing";
 import { StageStat } from "@/components/dashboard/StatCard";
 import type { StudentLessonResult } from "@/lib/types";
-import { useAppStore, useContextLessons } from "@/store/useAppStore";
+import { useAppStore, useCompletedLessons } from "@/store/useAppStore";
 import { formatDate } from "@/lib/calculations";
 import { shortName } from "@/lib/seating";
 
 export default function HistoryPage() {
-  const lessons = useContextLessons();
+  const lessons = useCompletedLessons();
   const classGroup = useAppStore((s) => s.getClassGroup());
   const nameOf = (id: string) => {
     const student = classGroup.students.find((s) => s.id === id);
     return student ? shortName(student.name) : "Ученик удалён";
   };
 
-  const allLessons = lessons
-    .filter((l) => !l.isActive || l.classPercentage > 0)
+  const allLessons = [...lessons]
     .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
   return (
@@ -40,10 +38,7 @@ export default function HistoryPage() {
               <Card key={lesson.id}>
                 <div className="flex items-start justify-between gap-4">
                   <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="text-xl font-semibold text-slate-900">{lesson.title}</h2>
-                      {lesson.isActive && <Badge variant="success">Идёт сейчас</Badge>}
-                    </div>
+                    <h2 className="text-xl font-semibold text-slate-900">{lesson.title}</h2>
                     <p className="mt-1 text-[15px] text-slate-500">{formatDate(lesson.date)}</p>
                   </div>
                   <div className="shrink-0 text-center"><ScoreRing value={lesson.classPercentage} /><p className="mt-1 text-[13px] text-slate-500">по классу</p></div>

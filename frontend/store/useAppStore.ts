@@ -489,3 +489,9 @@ export function useSeating(): SeatingLayout {
     return readLayout({ seating }, classGroup);
   }, [seating, classes, activeClassId]);
 }
+
+/** Results count only after "Завершить урок": a half-marked lesson would look like a sudden drop. */
+export function useCompletedLessons(): Lesson[] {
+  const lessons = useContextLessons();
+  return useMemo(() => lessons.filter((lesson) => !lesson.isActive), [lessons]);
+}
