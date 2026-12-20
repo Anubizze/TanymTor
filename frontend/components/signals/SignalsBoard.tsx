@@ -24,6 +24,7 @@ import { DropChart } from "./DropChart";
 import { WeeklyOverview, formatDate } from "./WeeklyOverview";
 import { DecisionClosure } from "./DecisionClosure";
 import { AnalysisStatus } from "./AnalysisStatus";
+import { DECISIONS_CHANGED, findOpenSignals } from "@/lib/open-signals";
 import type { AssessmentType } from "../../../shared/src";
 
 function levelVariant(level: Signal["level"]): "warning" | "danger" | "info" {
@@ -92,14 +93,10 @@ export function SignalsBoard() {
     return results.filter((result) => classIds.has(result.studentId) && result.subjectId === selectedSubject.id);
   }, [payload, classIds, selectedSubject.id]);
 
-  const signals = classResults.filter(
-    (result): result is SignalResult & { status: "signal"; signal: Signal } =>
-      result.status === "signal" && Boolean(result.signal)
-  );
   const taken = new Set(items.map((item) => item.intervention.signalId));
   const classItems = items.filter((item) => classIds.has(item.intervention.studentId) && item.intervention.subjectId === selectedSubject.id);
   const activeItems = classItems.filter((item) => item.intervention.status === "active" || item.intervention.status === "under_review");
-  const openSignals = signals.filter((item) => !taken.has(item.signal.id) && !activeItems.some(({ intervention }) => intervention.studentId === item.studentId && intervention.subjectId === item.subjectId));
+  const openSignals = findOpenSignals(classResults, items, classIds, selectedSubject.id);
   const closedCount = classResults.filter((item) => item.status === "stable").length;
   const inReview = activeItems.length;
   const otherOpen = (payload?.results ?? []).filter(
@@ -124,6 +121,7 @@ export function SignalsBoard() {
         }),
       });
       setOpenSignalId(null);
+      window.dispatchEvent(new Event(DECISIONS_CHANGED));
       await load();
     } catch (err) {
       setError(
@@ -141,6 +139,7 @@ export function SignalsBoard() {
     setError(null);
     try {
       await api(`/api/interventions/${id}`, { method: "PATCH", body: JSON.stringify({ status, completionNote }) });
+      window.dispatchEvent(new Event(DECISIONS_CHANGED));
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Не удалось сохранить итог");

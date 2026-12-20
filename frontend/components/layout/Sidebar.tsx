@@ -7,7 +7,8 @@ import { LogOut } from "lucide-react";
 import { Logo } from "@/components/art/Logo";
 import { cn } from "@/lib/utils";
 import { api } from "@/lib/api";
-import type { SignalsPayload } from "@/lib/signal-types";
+import type { InterventionItem, SignalsPayload } from "@/lib/signal-types";
+import { DECISIONS_CHANGED, findOpenSignals } from "@/lib/open-signals";
 import { useAppStore } from "@/store/useAppStore";
 import { useAuthStore } from "@/store/useAuthStore";
 import { MobileNav } from "./MobileNav";
@@ -26,10 +27,15 @@ export function Sidebar() {
   useEffect(() => {
     let cancelled = false;
     const ids = new Set(classGroup.students.map((student) => student.id));
-    void api<SignalsPayload>("/api/signals").then((data) => {
-      if (!cancelled) setOpenSignals(data.results.filter((result) => result.status === "signal" && ids.has(result.studentId) && result.subjectId === subject.id).length);
+    const load = () => void Promise.all([
+      api<SignalsPayload>("/api/signals"),
+      api<{ interventions: InterventionItem[] }>("/api/interventions?assessmentType=FO"),
+    ]).then(([data, decisions]) => {
+      if (!cancelled) setOpenSignals(findOpenSignals(data.results, decisions.interventions, ids, subject.id).length);
     }).catch(() => undefined);
-    return () => { cancelled = true; };
+    load();
+    window.addEventListener(DECISIONS_CHANGED, load);
+    return () => { cancelled = true; window.removeEventListener(DECISIONS_CHANGED, load); };
   }, [classGroup.id, classGroup.students, subject.id]);
 
   const handleLogout = () => { logout(); router.push("/login"); };

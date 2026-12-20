@@ -6,6 +6,7 @@ import { ApiError } from "@/lib/api";
 import { Button } from "@/components/ui/Button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
+import { decodeCsv } from "@/lib/read-csv";
 import { useAppStore } from "@/store/useAppStore";
 
 const SAMPLE_CSV = `ученик;предмет;дата;оценка;тип;максимум;id
@@ -66,7 +67,7 @@ export function ClassSetup() {
     setBusy("import");
     setError(null);
     try {
-      const csv = await file.text();
+      const csv = decodeCsv(await file.arrayBuffer());
       const result = await importGrades(csv);
       setMessage(
         `Загружено ${result.imported} оценок. Новых учеников: ${result.createdStudents}, предметов: ${result.createdSubjects}. Сигналы пересчитаются сразу.`
